@@ -1,10 +1,12 @@
-// SPFxT para Spicetify: colores dinámicos desde la portada
+// Tema SPFxT: adapta colores y fondo a la cancion y expone un panel de ajustes.
 
 (function spfxtTheme() {
-  // Configuración inicial
-  const DYNAMIC_COLORS = true;
-  const COVER_BACKGROUND = true;
   const BG_ID = "spfxt-cover-bg";
+  const GEAR_ID = "spfxt-settings-gear";
+  const KEY_COLOR_MODE = "spfxt-color-mode";
+  const KEY_COLOR = "spfxt-color";
+  const DEFAULT_COLOR = "#b0e0ff";
+  const REPO_URL = "https://github.com/EDAKZIN/SPFxT";
   let lastUri = null;
 
   if (!window.Spicetify?.Player?.data || !document.querySelector(".Root__top-container")) {
@@ -12,7 +14,29 @@
     return;
   }
 
-  // Helpers de color
+  function readSetting(key, fallback) {
+    try {
+      const value = localStorage.getItem(key);
+      return value === null ? fallback : value;
+    } catch (e) {
+      return fallback;
+    }
+  }
+
+  function writeSetting(key, value) {
+    try {
+      localStorage.setItem(key, value);
+    } catch (e) {
+      console.warn("[SPFxT] no se pudo guardar la configuracion", e);
+    }
+  }
+
+  const settings = {
+    colorMode: readSetting(KEY_COLOR_MODE, "dynamic"),
+    color: readSetting(KEY_COLOR, DEFAULT_COLOR),
+  };
+
+  // Conversión y utilidades de color
   function hexToRgb(hex) {
     const n = parseInt(hex.replace("#", ""), 16);
     return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
@@ -39,7 +63,7 @@
   const toHex = (rgb) => "#" + rgb.map((v) => v.toString(16).padStart(2, "0")).join("");
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
-  // Paleta
+  // Construcción de la paleta
   function buildPalette(primaryHex, secondaryHex) {
     const [h, s] = rgbToHsl(hexToRgb(primaryHex));
     const [h2, s2] = rgbToHsl(hexToRgb(secondaryHex || primaryHex));
@@ -74,7 +98,20 @@
     }
   }
 
-  // Fondo desde la portada
+  function applyManualColor() {
+    applyPalette(buildPalette(settings.color, settings.color));
+  }
+
+  function applyColorMode() {
+    if (settings.colorMode === "manual") {
+      applyManualColor();
+      return;
+    }
+    lastUri = null;
+    refresh();
+  }
+
+  // Capa de fondo
   function ensureBackground() {
     let bg = document.getElementById(BG_ID);
     const host = document.querySelector(".Root__top-container");
@@ -92,7 +129,14 @@
     return raw.startsWith("spotify:image:") ? "https://i.scdn.co/image/" + raw.split(":")[2] : raw;
   }
 
-  // Extracción desde canvas
+  function updateBackground(item) {
+    const url = coverUrl(item);
+    if (!url) return;
+    const bg = ensureBackground();
+    if (bg) bg.style.backgroundImage = `url("${url}")`;
+  }
+
+  // Muestreo de colores de la portada
   function loadImage(url) {
     return new Promise((resolve, reject) => {
       const img = new Image();
@@ -134,7 +178,7 @@
     return { primary: hexOf(ranked[0]), secondary: second ? hexOf(second) : hexOf(ranked[0]) };
   }
 
-  // Extracción con Spicetify
+  // Respaldo con el extractor de Spicetify
   async function spicetifyColors(uri) {
     const c = await Spicetify.colorExtractor(uri);
     const primary = c?.VIBRANT || c?.PROMINENT || c?.LIGHT_VIBRANT;
@@ -142,47 +186,184 @@
     return { primary, secondary: c.LIGHT_VIBRANT || c.VIBRANT_NON_ALARMING || primary };
   }
 
-  // Actualizacion
-  async function update() {
-    const item = Spicetify.Player.data?.item;
-    if (!item || item.uri === lastUri) return;
-    lastUri = item.uri;
-
+  async function updateDynamic(item) {
     const url = coverUrl(item);
-    if (COVER_BACKGROUND && url) {
-      const bg = ensureBackground();
-      if (bg) bg.style.backgroundImage = `url("${url}")`;
-    }
-
-    if (!DYNAMIC_COLORS) return;
     let colors = null;
     if (url) {
       try {
         colors = await canvasColors(url);
       } catch (e) {
-        console.warn("[SPFxT] canvas extract failed, trying Spicetify", e);
+        console.warn("[SPFxT] fallo la extraccion desde canvas, probando Spicetify", e);
       }
     }
     if (!colors) {
       try {
         colors = await spicetifyColors(item.uri);
       } catch (e) {
-        console.warn("[SPFxT] Spicetify extract failed", e);
+        console.warn("[SPFxT] fallo la extraccion con Spicetify", e);
       }
     }
-    if (colors && item.uri === lastUri) {
+    if (colors && item.uri === lastUri && settings.colorMode === "dynamic") {
       applyPalette(buildPalette(colors.primary, colors.secondary));
-      console.log("[SPFxT] palette", colors);
     }
   }
 
-  document.documentElement.classList.toggle("spfxt-cover-bg", COVER_BACKGROUND);
-  Spicetify.Player.addEventListener("songchange", update);
+  function refresh() {
+    const item = Spicetify.Player.data?.item;
+    if (!item || item.uri === lastUri) return;
+    lastUri = item.uri;
+    updateBackground(item);
+    if (settings.colorMode === "dynamic") updateDynamic(item);
+  }
+
+  // Ventana de ajustes y boton de acceso
+  const gearSvg = `
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="butt" stroke-linejoin="miter">
+      <path d="M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065" />
+      <path d="M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0" />
+    </svg>`;
+
+  function findNotificationsButton() {
+    return document.querySelector('[data-testid="notifications-button"]') ||
+      document.querySelector('button[aria-label*="otificaci"]') ||
+      document.querySelector('button[aria-label*="Notification"]') ||
+      document.querySelector('button[aria-label*="Novedades"]') ||
+      document.querySelector(".main-globalNav-notificationButton");
+  }
+
+  function ensureGear() {
+    if (document.getElementById(GEAR_ID)) return;
+    const notifications = findNotificationsButton();
+    const host = notifications?.parentElement;
+    if (!host) return;
+    const button = document.createElement("button");
+    button.id = GEAR_ID;
+    button.type = "button";
+    button.className = "spfxt-gear";
+    button.setAttribute("aria-label", "Configuracion del tema");
+    button.title = "Configuracion del tema";
+    button.innerHTML = gearSvg;
+    button.addEventListener("click", openSettings);
+    host.insertBefore(button, notifications);
+  }
+
+  function isValidHex(value) {
+    return /^#[0-9a-f]{6}$/i.test(value);
+  }
+
+  function settingsMarkup() {
+    return `
+      <div class="spfxt-settings" role="dialog" aria-modal="true" aria-label="Configuracion del tema">
+        <div class="spfxt-settings-head">
+          <span class="spfxt-settings-title">&gt; CONFIGURACION</span>
+          <button type="button" class="spfxt-settings-close" aria-label="Cerrar">&times;</button>
+        </div>
+        <div class="spfxt-settings-body">
+          <section class="spfxt-section">
+            <h3 class="spfxt-section-title">Color</h3>
+            <div class="spfxt-row">
+              <label for="spfxt-color-mode">Modo de color</label>
+              <select id="spfxt-color-mode" class="spfxt-control">
+                <option value="dynamic">Dinamico</option>
+                <option value="manual">Manual</option>
+              </select>
+            </div>
+            <div class="spfxt-row spfxt-manual-row" hidden>
+              <label for="spfxt-color-input">Color plano</label>
+              <div class="spfxt-color-control">
+                <input id="spfxt-color-input" type="color" value="${settings.color}" aria-label="Elegir color plano">
+                <input id="spfxt-color-hex" class="spfxt-control" type="text" maxlength="7" spellcheck="false" value="${settings.color.toUpperCase()}">
+              </div>
+            </div>
+          </section>
+          <section class="spfxt-section spfxt-credits">
+            <h3 class="spfxt-section-title">Creditos</h3>
+            <p>Tema creado por <a class="spfxt-credit-link" href="${REPO_URL}" aria-disabled="true" title="El repositorio se publicara proximamente">EDAKZIN</a></p>
+          </section>
+        </div>
+      </div>`;
+  }
+
+  function navigate(url) {
+    try {
+      if (Spicetify?.Platform?.openExternal) Spicetify.Platform.openExternal(url, "_blank");
+      else window.open(url, "_blank");
+    } catch (e) {
+      console.warn("[SPFxT] no se pudo abrir el enlace", e);
+    }
+  }
+
+  function openSettings() {
+    document.getElementById("spfxt-settings-overlay")?.remove();
+    const overlay = document.createElement("div");
+    overlay.id = "spfxt-settings-overlay";
+    overlay.className = "spfxt-settings-overlay";
+    overlay.innerHTML = settingsMarkup();
+    document.body.appendChild(overlay);
+
+    const close = () => overlay.remove();
+    overlay.addEventListener("click", (e) => {
+      if (e.target === overlay) close();
+    });
+    overlay.querySelector(".spfxt-settings-close").addEventListener("click", close);
+    overlay.querySelector(".spfxt-credit-link").addEventListener("click", (e) => e.preventDefault());
+
+    const mode = overlay.querySelector("#spfxt-color-mode");
+    const manualRow = overlay.querySelector(".spfxt-manual-row");
+    const colorInput = overlay.querySelector("#spfxt-color-input");
+    const hexInput = overlay.querySelector("#spfxt-color-hex");
+
+    mode.value = settings.colorMode;
+    manualRow.hidden = settings.colorMode !== "manual";
+
+    mode.addEventListener("change", () => {
+      settings.colorMode = mode.value;
+      writeSetting(KEY_COLOR_MODE, settings.colorMode);
+      manualRow.hidden = settings.colorMode !== "manual";
+      applyColorMode();
+    });
+
+    colorInput.addEventListener("input", () => {
+      settings.color = colorInput.value;
+      hexInput.value = settings.color.toUpperCase();
+      writeSetting(KEY_COLOR, settings.color);
+      applyManualColor();
+    });
+
+    hexInput.addEventListener("change", () => {
+      let value = hexInput.value.trim();
+      if (!value.startsWith("#")) value = "#" + value;
+      if (!isValidHex(value)) {
+        hexInput.value = settings.color.toUpperCase();
+        return;
+      }
+      settings.color = value.toLowerCase();
+      hexInput.value = settings.color.toUpperCase();
+      colorInput.value = settings.color;
+      writeSetting(KEY_COLOR, settings.color);
+      applyManualColor();
+    });
+
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") {
+        close();
+        document.removeEventListener("keydown", onKeyDown);
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+  }
+
+  document.documentElement.classList.toggle("spfxt-cover-bg", true);
+  Spicetify.Player.addEventListener("songchange", refresh);
   new MutationObserver(() => {
-    if (COVER_BACKGROUND && !document.getElementById(BG_ID)) {
+    if (!document.getElementById(BG_ID)) {
       lastUri = null;
-      update();
+      refresh();
     }
   }).observe(document.body, { childList: true, subtree: false });
-  update();
+  setInterval(ensureGear, 1000);
+
+  if (settings.colorMode === "manual") applyManualColor();
+  ensureGear();
+  refresh();
 })();
