@@ -1,0 +1,741 @@
+/*
+ * SPFxT para Spicetify
+ * Interfaz estilo terminal, paneles enmarcados y colores que siguen la portada.
+ */
+
+/* Tokens de color, medidas y efectos */
+:root {
+  --spfxt-accent: var(--spice-button);
+  --spfxt-accent-rgb: var(--spice-rgb-button);
+  --spfxt-highlight: var(--spice-button-active);
+  --spfxt-frame: var(--spice-button-disabled);
+  --spfxt-text: var(--spice-text);
+  --spfxt-muted: var(--spice-subtext);
+  --spfxt-panel: rgba(var(--spice-rgb-main), var(--spfxt-panel-opacity));
+  --spfxt-dash: linear-gradient(to right, var(--spfxt-accent) 75%, transparent 25%);
+
+  --spfxt-font: "Cascadia Mono", Consolas, "Courier New", monospace;
+  --spfxt-panel-opacity: 0.78;
+  --spfxt-background-image: none;
+  --spfxt-scanline-display: none;
+  --spfxt-scanline-opacity: 0.12;
+  --spfxt-click-flash: 1;
+
+  --player-bar-height: 96px;
+  --spfxt-cover-blur: 18px;
+  --spfxt-side-opacity: 0.4;
+  --spfxt-top-opacity: 0.3;
+  --spfxt-cover-brightness: 0.95;
+
+  --encore-body-font-stack: var(--spfxt-font) !important;
+  --encore-title-font-stack: var(--spfxt-font) !important;
+  --encore-variable-font-stack: var(--spfxt-font) !important;
+}
+
+.encore-dark-theme,
+.encore-dark-theme .encore-base-set {
+  --background-base: var(--spfxt-panel) !important;
+  --background-highlight: rgba(var(--spfxt-accent-rgb), 0.09) !important;
+  --background-press: rgba(var(--spfxt-accent-rgb), 0.15) !important;
+  --background-elevated-base: rgba(var(--spice-rgb-main), 0.96) !important;
+  --background-elevated-highlight: rgba(var(--spfxt-accent-rgb), 0.12) !important;
+  --background-tinted-base: rgba(var(--spfxt-accent-rgb), 0.08) !important;
+  --background-tinted-highlight: rgba(var(--spfxt-accent-rgb), 0.14) !important;
+  --decorative-subdued: var(--spfxt-frame) !important;
+}
+
+/* Normalización de bordes y tipografía */
+body,
+button,
+input,
+textarea,
+h1, h2, h3, h4, h5, h6,
+p, span, a,
+[data-encore-id="text"],
+[data-encore-id="listRowTitle"],
+[data-encore-id="cardTitle"] {
+  font-family: var(--spfxt-font) !important;
+  letter-spacing: 0.02em;
+}
+
+button,
+button > span,
+[role="button"],
+input,
+textarea,
+.main-cardImage-image:not(.main-cardImage-circular),
+.main-entityHeader-image:not(.main-entityHeader-circle),
+.main-nowPlayingWidget-coverArt img,
+.main-trackList-rowImage,
+.main-card-card,
+.main-cardImage-imageWrapper,
+.main-entityHeader-imageContainer,
+.main-nowPlayingWidget-coverArt,
+.main-coverSlotCollapsed-container,
+.main-contextMenu-menu,
+.main-trackList-trackListRow,
+.main-yourLibraryX-listItem,
+.x-progressBar-progressBarBg,
+.x-progressBar-sliderArea,
+.x-progressBar-handle,
+.x-toggle-indicatorWrapper,
+.x-toggle-indicator {
+  border-radius: 0 !important;
+}
+
+::selection {
+  color: var(--spice-main);
+  background: var(--spfxt-accent);
+}
+
+input,
+textarea,
+[contenteditable="true"] {
+  caret-color: var(--spfxt-accent);
+  caret-shape: block;
+}
+
+::-webkit-scrollbar {
+  width: 4px !important;
+  height: 4px !important;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--spfxt-frame) !important;
+}
+
+::-webkit-scrollbar-thumb,
+.os-scrollbar-handle {
+  background: rgba(var(--spfxt-accent-rgb), 0.35) !important;
+  border-radius: 0 !important;
+}
+
+/* Fondo difuminado y capa de portada */
+.Root__top-container {
+  background: var(--spice-main) var(--spfxt-background-image) center / cover no-repeat;
+}
+
+.spfxt-cover-bg {
+  --spfxt-panel-opacity: 0.5;
+  --spfxt-side: rgba(var(--spice-rgb-main), var(--spfxt-side-opacity));
+  --spfxt-top: rgba(var(--spice-rgb-main), var(--spfxt-top-opacity));
+}
+
+.spfxt-cover-bg .Root__top-container {
+  isolation: isolate;
+  background: var(--spice-main);
+}
+
+#spfxt-cover-bg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: center / cover no-repeat;
+  filter: blur(var(--spfxt-cover-blur)) brightness(var(--spfxt-cover-brightness)) saturate(1.4);
+  transform: scale(1.15);
+  transition: background-image 800ms ease;
+}
+
+.Root__top-container > #spfxt-cover-bg {
+  grid-area: unset;
+}
+
+.Root__top-container::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  pointer-events: none;
+  display: var(--spfxt-scanline-display);
+  background: repeating-linear-gradient(0deg, rgba(0, 0, 0, var(--spfxt-scanline-opacity)) 0 2px, transparent 2px 4px);
+}
+
+/* Paneles con borde terminal */
+.Root__nav-bar,
+.Root__main-view,
+.Root__right-sidebar:not(.Root__right-sidebar-collapsed) {
+  position: relative;
+}
+
+.Root__nav-bar > *,
+.Root__main-view > *,
+.Root__right-sidebar > *,
+.Root__now-playing-bar > * {
+  border-radius: 0 !important;
+}
+
+.Root__nav-bar::after,
+.Root__main-view::after,
+.Root__right-sidebar:not(.Root__right-sidebar-collapsed)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  border: 2px solid var(--spfxt-frame);
+  pointer-events: none;
+}
+
+.Root__now-playing-bar {
+  background: var(--spfxt-panel) !important;
+  border-top: 2px solid var(--spfxt-frame);
+}
+
+.spfxt-cover-bg :is(.Root__nav-bar, .Root__right-sidebar:not(.Root__right-sidebar-collapsed)) {
+  background: var(--spfxt-side) !important;
+}
+
+.spfxt-cover-bg .Root__globalNav {
+  background: var(--spfxt-top) !important;
+}
+
+.spfxt-cover-bg :is(
+  .main-navBar-mainNav,
+  .main-yourLibraryX-library,
+  .main-yourLibraryX-libraryContainer,
+  .main-yourLibraryX-header,
+  .Root__right-sidebar-peek,
+  .Root__right-sidebar-overlayWrapper,
+  .Root__right-sidebar-fauxMainViewEnd,
+  .Root__right-sidebar-fauxMainViewEnd > div,
+  .Root__right-sidebar-peekContent,
+  .main-nowPlayingView-container,
+  .main-nowPlayingBar-container,
+  .main-nowPlayingBar-nowPlayingBar
+) {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+
+/* Títulos de sección */
+.main-shelf-title,
+.main-entityHeader-title,
+.main-entityHeader-title h1,
+.main-yourLibraryX-header h2,
+.main-buddyFeed-headerTitle,
+.queue-queuePage-header h1,
+.main-gridContainer-title,
+.x-settings-header h1 {
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--spfxt-accent) !important;
+}
+
+.main-shelf-title::before,
+.main-yourLibraryX-header h2::before,
+.main-buddyFeed-headerTitle::before,
+.queue-queuePage-header h1::before,
+.x-settings-header h1::before {
+  content: ">\00a0";
+  color: var(--spfxt-accent);
+}
+
+.main-entityHeader-title h1 {
+  font-weight: 400 !important;
+}
+
+.main-entityHeader-title h1::before {
+  content: ">\00a0";
+}
+
+.main-entityHeader-pretitle,
+.main-entityHeader-metaDataText,
+.main-duration-container {
+  color: var(--spfxt-muted);
+  text-transform: uppercase;
+}
+
+/* Líneas discontinuas entre bloques */
+.main-shelf-titleWrapper,
+.main-actionBar-ActionBar,
+.main-yourLibraryX-header,
+.main-buddyFeed-header {
+  position: relative;
+}
+
+.main-shelf-titleWrapper::after,
+.main-actionBar-ActionBar::after,
+.main-yourLibraryX-header::after,
+.main-buddyFeed-header::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--spfxt-dash) left / 40px 2px repeat-x;
+  pointer-events: none;
+}
+
+.main-rootlist-rootlistDividerGradient,
+.main-trackList-trackListHeader {
+  background: unset;
+  border-bottom-color: rgba(var(--spfxt-accent-rgb), 0.2) !important;
+}
+
+/* Navegación lateral */
+.main-yourLibraryX-listItem > div {
+  border-radius: 0 !important;
+}
+
+.main-yourLibraryX-listItem > div:hover {
+  background: transparent !important;
+  box-shadow: inset 0 0 0 1px rgba(var(--spfxt-accent-rgb), 0.45);
+}
+
+.main-yourLibraryX-listItem [aria-selected="true"],
+.main-yourLibraryX-listItem [aria-current="page"] {
+  background: transparent !important;
+  box-shadow: inset 0 0 0 2px var(--spfxt-accent);
+}
+
+.main-yourLibraryX-listRowTitleLink,
+.main-yourLibraryX-listItem [aria-current="page"] .main-yourLibraryX-listRowTitleLink {
+  color: var(--spfxt-accent);
+}
+
+.main-yourLibraryX-listItem > div:hover .main-yourLibraryX-listRowTitleLink::after {
+  content: "_";
+  margin-left: 2px;
+  animation: spfxtBlink 1s steps(1, end) infinite;
+}
+
+.main-yourLibraryX-filters button,
+.main-home-filterChipsSection button {
+  text-transform: uppercase;
+}
+
+.main-yourLibraryX-filters button span,
+.main-home-filterChipsSection button span {
+  background: transparent !important;
+  box-shadow: inset 0 0 0 1px var(--spfxt-frame);
+  color: var(--spfxt-text) !important;
+}
+
+.main-yourLibraryX-filters button[aria-checked="true"] span,
+.main-home-filterChipsSection button[aria-checked="true"] span {
+  box-shadow: inset 0 0 0 1px var(--spfxt-accent);
+  color: var(--spfxt-accent) !important;
+}
+
+.main-yourLibraryX-filters button span::before,
+.main-home-filterChipsSection button span::before { content: "[\00a0"; }
+.main-yourLibraryX-filters button span::after,
+.main-home-filterChipsSection button span::after { content: "\00a0]"; }
+
+/* Filas de canciones */
+.main-trackList-trackListRow {
+  box-shadow: inset 0 0 0 transparent;
+  transition: box-shadow 120ms ease-out;
+}
+
+.main-trackList-trackListRow:hover {
+  background: rgba(var(--spfxt-accent-rgb), 0.06) !important;
+  box-shadow: inset 3px 0 0 var(--spfxt-accent);
+}
+
+.main-trackList-trackListRow[aria-selected="true"],
+.main-trackList-selected {
+  background: rgba(var(--spfxt-accent-rgb), 0.12) !important;
+  box-shadow: inset 0 0 0 1px var(--spfxt-accent);
+}
+
+.main-trackList-trackListRow:hover .main-trackList-rowTitle::after {
+  content: "_";
+  margin-left: 2px;
+  color: var(--spfxt-accent);
+  animation: spfxtBlink 1s steps(1, end) infinite;
+}
+
+.main-trackList-active .main-trackList-rowTitle,
+.main-trackList-trackListRow.main-trackList-active:hover .main-trackList-rowMarker,
+.main-trackList-trackListRow.main-trackList-active:hover .main-trackList-rowTitle {
+  color: var(--spfxt-highlight) !important;
+}
+
+.main-trackList-active .main-trackList-rowTitle::before {
+  content: ">\00a0";
+}
+
+.main-trackList-playingIcon {
+  filter: grayscale(1) brightness(2);
+}
+
+/* Tarjetas de la portada */
+.main-card-card {
+  background: rgba(var(--spice-rgb-card), 0.55) !important;
+  box-shadow: inset 0 0 0 1px var(--spfxt-frame);
+  transition: box-shadow 120ms ease-out;
+}
+
+.main-card-card:hover {
+  background: rgba(var(--spice-rgb-main), 0.9) !important;
+  box-shadow: inset 0 0 0 1px var(--spfxt-accent);
+}
+
+.main-cardImage-imageWrapper {
+  background-color: transparent;
+  box-shadow: none !important;
+}
+
+.main-card-cardTitle {
+  color: var(--spfxt-accent);
+}
+
+.view-homeShortcutsGrid-main {
+  border-radius: 0 !important;
+  background: rgba(var(--spice-rgb-card), 0.55) !important;
+  box-shadow: inset 0 0 0 1px var(--spfxt-frame);
+}
+
+.view-homeShortcutsGrid-main:hover {
+  box-shadow: inset 0 0 0 1px var(--spfxt-accent);
+}
+
+/* Botones de reproducción */
+.main-playButton-PlayButton button > span,
+.main-playButton-PlayButton > span,
+.main-playPauseButton-button {
+  background: var(--spice-main) !important;
+  color: var(--spfxt-accent) !important;
+  box-shadow: inset 0 0 0 2px var(--spfxt-accent) !important;
+}
+
+.main-playButton-PlayButton:hover button > span,
+.main-playButton-PlayButton:hover > span,
+.main-playPauseButton-button:hover {
+  background: var(--spfxt-accent) !important;
+  color: var(--spice-main) !important;
+}
+
+.main-shuffleButton-active,
+.main-repeatButton-active,
+.main-smartShuffleButton-active {
+  color: var(--spfxt-highlight) !important;
+}
+
+button:active,
+[role="button"]:active {
+  filter: brightness(calc(1 + 0.3 * var(--spfxt-click-flash)));
+  transition: filter 0ms;
+}
+
+button,
+[role="button"] {
+  transition: filter 160ms ease-out;
+}
+
+/* Buscador */
+input {
+  background-color: unset !important;
+  border-bottom: solid 1px var(--spfxt-accent) !important;
+  color: var(--spfxt-text) !important;
+}
+
+.main-globalNav-searchInputContainer input,
+.x-searchInput-searchInputInput {
+  padding: 6px 10px 6px 48px;
+  background: rgba(var(--spice-rgb-main), 0.85) !important;
+  backdrop-filter: blur(12px);
+  box-shadow: inset 0 0 0 1px var(--spfxt-frame) !important;
+}
+
+#search-dropdown {
+  background: rgba(var(--spice-rgb-main), 0.9) !important;
+  backdrop-filter: blur(18px) saturate(1.4);
+  box-shadow: inset 0 0 0 1px var(--spfxt-accent), 0 8px 24px rgba(0, 0, 0, 0.5) !important;
+  border-radius: 0 !important;
+}
+
+#search-dropdown [data-encore-id="listRow"]:hover {
+  background: rgba(var(--spfxt-accent-rgb), 0.12) !important;
+  box-shadow: inset 3px 0 0 var(--spfxt-accent);
+}
+
+.main-globalNav-searchInputContainer input:focus,
+.x-searchInput-searchInputInput:focus {
+  box-shadow: inset 0 0 0 1px var(--spfxt-accent) !important;
+}
+
+.x-searchInput-searchInputSearchIcon,
+.x-searchInput-searchInputClearButton {
+  color: var(--spfxt-accent) !important;
+}
+
+/* Interruptores de ajustes */
+.x-toggle-indicatorWrapper {
+  background: rgba(var(--spice-rgb-main), 0.6) !important;
+  box-shadow: inset 0 0 0 1px var(--spfxt-frame) !important;
+}
+
+.x-toggle-input:checked ~ .x-toggle-indicatorWrapper {
+  background: rgba(var(--spfxt-accent-rgb), 0.12) !important;
+  box-shadow: inset 0 0 0 1px var(--spfxt-accent) !important;
+}
+
+.x-toggle-indicator {
+  background: var(--spfxt-muted) !important;
+}
+
+.x-toggle-input:checked ~ .x-toggle-indicatorWrapper .x-toggle-indicator {
+  background: var(--spfxt-accent) !important;
+}
+
+/* Barra de reproducción */
+.main-nowPlayingBar-nowPlayingBar {
+  height: var(--player-bar-height);
+}
+
+.main-nowPlayingWidget-trackInfo [data-testid="context-item-link"] > span {
+  color: var(--spfxt-accent) !important;
+  text-transform: uppercase;
+}
+
+.main-nowPlayingWidget-trackInfo [data-testid="context-item-link"] > span::before {
+  content: ">\00a0";
+}
+
+.main-trackInfo-artists,
+.main-trackInfo-artists a {
+  color: var(--spfxt-muted) !important;
+}
+
+[data-testid="playback-position"],
+[data-testid="playback-duration"] {
+  width: auto !important;
+  min-width: 7ch !important;
+  overflow: visible !important;
+  color: var(--spfxt-muted) !important;
+  font-family: var(--spfxt-font) !important;
+  font-feature-settings: normal !important;
+  font-variant-numeric: normal !important;
+  letter-spacing: 0 !important;
+  white-space: nowrap;
+  text-align: center;
+}
+
+[data-testid="playback-position"] > span,
+[data-testid="playback-duration"] > span {
+  font-family: var(--spfxt-font) !important;
+  letter-spacing: 0 !important;
+}
+
+[data-testid="playback-position"] > span::before,
+[data-testid="playback-duration"] > span::before { content: "["; }
+[data-testid="playback-position"] > span::after,
+[data-testid="playback-duration"] > span::after { content: "]"; }
+
+.x-progressBar-progressBarBg {
+  --bg-color: var(--spfxt-frame) !important;
+  --fg-color: var(--spfxt-accent) !important;
+  height: 6px !important;
+}
+
+.x-progressBar-sliderArea {
+  height: 6px !important;
+}
+
+.playback-bar:hover .x-progressBar-progressBarBg,
+.volume-bar:hover .x-progressBar-progressBarBg {
+  --fg-color: var(--spfxt-highlight) !important;
+}
+
+.x-progressBar-handle {
+  width: 6px !important;
+  height: 14px !important;
+  background: var(--spfxt-accent) !important;
+  box-shadow: none !important;
+}
+
+/* Menús flotantes */
+.main-contextMenu-menu {
+  background-color: rgba(var(--spice-rgb-main), 0.97) !important;
+  box-shadow: inset 0 0 0 1px var(--spfxt-accent) !important;
+  animation: spfxtCrtIn 200ms steps(5, end);
+}
+
+.main-contextMenu-menuHeading,
+.main-contextMenu-menuItemButton,
+.main-contextMenu-menuItemButton:not(.main-contextMenu-disabled):focus,
+.main-contextMenu-menuItemButton:not(.main-contextMenu-disabled):hover {
+  color: var(--spfxt-text);
+  border-radius: 0 !important;
+}
+
+.main-contextMenu-menuItemButton:not(.main-contextMenu-disabled):hover {
+  background: rgba(var(--spfxt-accent-rgb), 0.12) !important;
+  box-shadow: inset 3px 0 0 var(--spfxt-accent);
+}
+
+.main-contextMenu-menuItemButton:not(.main-contextMenu-disabled):hover .main-contextMenu-menuItemLabel::before {
+  content: ">\00a0";
+  color: var(--spfxt-accent);
+}
+
+/* Integración con estilos nativos de Spotify */
+.main-home-homeHeader,
+.x-entityHeader-overlay,
+.x-actionBarBackground-background,
+.main-actionBarBackground-background,
+.playlist-playlist-actionBarBackground-background,
+.main-entityHeader-mermaidGradientOverlay,
+.main-entityHeader-overlay,
+.main-entityHeader-backgroundColor,
+.main-topBar-background {
+  background-color: unset !important;
+  background-image: unset !important;
+}
+
+.main-topBar-overlay {
+  background-color: var(--spfxt-panel);
+}
+
+.main-entityHeader-shadow,
+.connect-device-list-container {
+  box-shadow: 0 4px 20px rgba(var(--spice-rgb-shadow), 0.4);
+}
+
+.connect-title,
+.connect-header {
+  display: none;
+}
+
+.connect-device-list {
+  margin: 0px -5px;
+}
+
+span.artist-artistVerifiedBadge-badge svg:nth-child(1) {
+  fill: var(--spice-main);
+}
+
+.main-entityHeader-background.main-entityHeader-gradient {
+  opacity: 0.3;
+  filter: grayscale(0.6);
+}
+
+.main-entityHeader-container.main-entityHeader-withBackgroundImage,
+.main-entityHeader-background,
+.main-entityHeader-background.main-entityHeader-overlay:after {
+  height: 100vh;
+}
+
+.main-entityHeader-withBackgroundImage .main-entityHeader-headerText {
+  justify-content: center;
+}
+
+.main-entityHeader-container.main-entityHeader-nonWrapped.main-entityHeader-withBackgroundImage {
+  padding-left: 9%;
+}
+
+.main-entityHeader-background.main-entityHeader-overlay:after {
+  background-image: linear-gradient(transparent, transparent), linear-gradient(var(--spfxt-panel), var(--spfxt-panel));
+}
+
+.artist-artistOverview-overview .main-entityHeader-withBackgroundImage h1 {
+  font-size: 150px !important;
+  line-height: 150px !important;
+}
+
+.main-rootlist-rootlistItemLink.main-rootlist-rootlistItemLinkActive,
+.main-navBar-navBarLinkActive,
+div.GlueDropTarget.personal-library > *.active {
+  background: transparent !important;
+  box-shadow: inset 0 0 0 2px var(--spfxt-accent);
+  border-radius: 0;
+}
+
+.queue-queue-title,
+.queue-playHistory-title,
+.link-subtle,
+.main-buddyFeed-activityMetadata .main-buddyFeed-artistAndTrackName a,
+.main-buddyFeed-activityMetadata .main-buddyFeed-username a,
+.main-buddyFeed-activityMetadata .main-buddyFeed-playbackContextLink {
+  color: var(--spfxt-text) !important;
+}
+
+/* Vista de letras */
+.lyrics-lyrics-background {
+  background: var(--spfxt-panel) !important;
+}
+
+.lyrics-lyricsContent-lyric {
+  font-family: var(--spfxt-font) !important;
+  color: var(--spfxt-muted) !important;
+  text-transform: uppercase;
+}
+
+.lyrics-lyricsContent-lyric.lyrics-lyricsContent-active {
+  color: var(--spfxt-accent) !important;
+  text-shadow: 0 0 8px rgba(var(--spfxt-accent-rgb), 0.45);
+}
+
+.lyrics-lyricsContent-lyric.lyrics-lyricsContent-active::before {
+  content: ">\00a0";
+}
+
+.lyrics-lyricsContent-lyric.lyrics-lyricsContent-previous {
+  color: var(--spfxt-frame) !important;
+}
+
+/* Movimiento reducido y transiciones */
+@media (prefers-reduced-motion: no-preference) {
+  .main-entityHeader-title h1 {
+    animation: spfxtType 420ms steps(12, end);
+  }
+
+  .main-entityHeader-title h1::after {
+    content: "_";
+    animation: spfxtCaretOnce 1.2s steps(1, end) forwards;
+  }
+
+  [role="dialog"],
+  .GenericModal {
+    animation: spfxtCrtIn 240ms steps(6, end);
+  }
+}
+
+@keyframes spfxtType {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+
+@keyframes spfxtCaretOnce {
+  0%, 50% { opacity: 1; }
+  25%, 75%, 100% { opacity: 0; }
+}
+
+@keyframes spfxtBlink {
+  50% { opacity: 0; }
+}
+
+@keyframes spfxtCrtIn {
+  0% { clip-path: inset(49% 0 49% 0); filter: brightness(2.6) contrast(1.4); }
+  35% { clip-path: inset(0); filter: brightness(1.8); }
+  60% { filter: brightness(0.7); }
+  100% { clip-path: inset(0); filter: none; }
+}
+
+/* Efecto de barrido vertical */
+.Root__top-container::before {
+  content: "";
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 3px;
+  z-index: 100000;
+  pointer-events: none;
+  background: linear-gradient(to bottom, transparent, rgba(var(--spfxt-accent-rgb), 0.35), transparent);
+  box-shadow: 0 0 12px rgba(var(--spfxt-accent-rgb), 0.35);
+  opacity: 0;
+  transform: translateY(-10px);
+  animation: spfxtScanSweep 180s linear infinite;
+  animation-delay: 30s;
+}
+
+@keyframes spfxtScanSweep {
+  0% { opacity: 0; transform: translateY(-10px); }
+  0.1% { opacity: 1; }
+  1.6% { opacity: 1; transform: translateY(100vh); }
+  1.7%, 100% { opacity: 0; transform: translateY(100vh); }
+}
