@@ -7,6 +7,7 @@
   const KEY_COLOR = "spfxt-color";
   const KEY_BG_MODE = "spfxt-bg-mode";
   const KEY_BG_ID = "spfxt-bg-id";
+  const KEY_BG_ORIGIN = "spfxt-bg-origin";
   const KEY_BG_COLOR = "spfxt-bg-color";
   const KEY_BG_BLUR = "spfxt-bg-blur";
   const KEY_BG_BRIGHTNESS = "spfxt-bg-brightness";
@@ -52,6 +53,7 @@
     color: readSetting(KEY_COLOR, DEFAULT_COLOR),
     bgMode: readSetting(KEY_BG_MODE, "cover"),
     bgId: readSetting(KEY_BG_ID, ""),
+    bgOrigin: readSetting(KEY_BG_ORIGIN, "local") === "url" ? "url" : "local",
     bgColor: isValidHex(savedBgColor) ? savedBgColor.toLowerCase() : DEFAULT_BG_COLOR,
     blur: Number(readSetting(KEY_BG_BLUR, "18")),
     brightness: Number(readSetting(KEY_BG_BRIGHTNESS, "0.95")),
@@ -77,10 +79,14 @@
       cover: "Portada",
       image: "Imagen",
       solid: "Color",
+      imageOrigin: "Origen de la imagen",
+      localImages: "Archivo local",
+      urlImages: "URL",
       addImages: "Añadir imágenes",
+      localHint: "Se guardan en este equipo.",
       urlPlaceholder: "https://...",
       add: "Añadir",
-      galleryHint: "Las imágenes locales se guardan en este equipo",
+      galleryHint: "Toca una imagen de la galería para usarla.",
       galleryEmpty: "No hay imágenes todavía. Añade una para usarla de fondo.",
       imageName: "Imagen de fondo",
       removeImage: "Quitar imagen",
@@ -111,10 +117,14 @@
       cover: "Cover",
       image: "Image",
       solid: "Color",
+      imageOrigin: "Image source",
+      localImages: "Local file",
+      urlImages: "URL",
       addImages: "Add images",
+      localHint: "Stored on this device.",
       urlPlaceholder: "https://...",
       add: "Add",
-      galleryHint: "Local images are stored on this device",
+      galleryHint: "Select an image from the gallery to use it.",
       galleryEmpty: "No images yet. Add one to use it as background.",
       imageName: "Background image",
       removeImage: "Remove image",
@@ -536,15 +546,22 @@
               </select>
             </div>
             <div id="spfxt-gallery-wrap" class="spfxt-gallery-wrap" ${settings.bgMode === "image" ? "" : "hidden"}>
-              <div class="spfxt-gallery-head">
+              <div class="spfxt-origin-tabs" role="tablist" aria-label="${t("imageOrigin")}">
+                <button type="button" class="spfxt-origin-tab" data-origin="local" role="tab">${t("localImages")}</button>
+                <button type="button" class="spfxt-origin-tab" data-origin="url" role="tab">${t("urlImages")}</button>
+              </div>
+              <div class="spfxt-origin-panel" data-origin-panel="local" role="tabpanel">
                 <label class="spfxt-upload" for="spfxt-bg-upload">${t("addImages")}</label>
                 <input id="spfxt-bg-upload" type="file" accept="image/*" multiple hidden>
+                <p class="spfxt-gallery-hint">${t("localHint")}</p>
               </div>
-              <div class="spfxt-url-row">
-                <input id="spfxt-bg-url" class="spfxt-control" type="url" placeholder="${t("urlPlaceholder")}" spellcheck="false">
-                <button id="spfxt-bg-url-add" class="spfxt-upload" type="button">${t("add")}</button>
+              <div class="spfxt-origin-panel" data-origin-panel="url" role="tabpanel" hidden>
+                <div class="spfxt-url-row">
+                  <input id="spfxt-bg-url" class="spfxt-control" type="url" placeholder="${t("urlPlaceholder")}" spellcheck="false">
+                  <button id="spfxt-bg-url-add" class="spfxt-upload" type="button">${t("add")}</button>
+                </div>
+                <p id="spfxt-gallery-status" class="spfxt-gallery-status" hidden></p>
               </div>
-              <p id="spfxt-gallery-status" class="spfxt-gallery-status" hidden></p>
               <div id="spfxt-gallery" class="spfxt-gallery"></div>
               <p class="spfxt-gallery-hint">${t("galleryHint")}</p>
             </div>
@@ -669,6 +686,8 @@
     const bgMode = overlay.querySelector("#spfxt-bg-mode");
     const galleryWrap = overlay.querySelector("#spfxt-gallery-wrap");
     const gallery = overlay.querySelector("#spfxt-gallery");
+    const originTabs = overlay.querySelectorAll(".spfxt-origin-tab");
+    const originPanels = overlay.querySelectorAll("[data-origin-panel]");
     const upload = overlay.querySelector("#spfxt-bg-upload");
     const urlInput = overlay.querySelector("#spfxt-bg-url");
     const urlAdd = overlay.querySelector("#spfxt-bg-url-add");
@@ -685,6 +704,28 @@
     const saturationValue = overlay.querySelector("#spfxt-bg-saturation-value");
 
     bgMode.value = settings.bgMode;
+
+    function syncOrigin() {
+      originTabs.forEach((tab) => {
+        const active = tab.dataset.origin === settings.bgOrigin;
+        tab.classList.toggle("is-active", active);
+        tab.setAttribute("aria-selected", String(active));
+      });
+      originPanels.forEach((panel) => {
+        panel.hidden = panel.dataset.originPanel !== settings.bgOrigin;
+      });
+    }
+
+    originTabs.forEach((tab) => {
+      tab.addEventListener("click", () => {
+        settings.bgOrigin = tab.dataset.origin === "url" ? "url" : "local";
+        writeSetting(KEY_BG_ORIGIN, settings.bgOrigin);
+        setStatus("");
+        syncOrigin();
+      });
+    });
+
+    syncOrigin();
 
     function syncBackgroundVisibility() {
       galleryWrap.hidden = settings.bgMode !== "image";

@@ -1014,11 +1014,36 @@ select.spfxt-control option {
   margin: 12px 0 4px;
 }
 
-.spfxt-gallery-head {
+.spfxt-origin-tabs {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.spfxt-origin-tab {
+  padding: 5px 12px;
+  color: var(--spfxt-muted);
+  background: transparent !important;
+  border: 0;
+  box-shadow: inset 0 0 0 1px var(--spfxt-frame);
+  font-family: inherit;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.spfxt-origin-tab:hover {
+  color: var(--spfxt-accent);
+}
+
+.spfxt-origin-tab.is-active {
+  color: var(--spice-main);
+  background: var(--spfxt-accent) !important;
+  box-shadow: none;
+}
+
+.spfxt-origin-panel {
   margin-bottom: 8px;
 }
 
