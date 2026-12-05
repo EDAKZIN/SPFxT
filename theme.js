@@ -560,6 +560,13 @@
         remove.addEventListener("click", async (e) => {
           e.stopPropagation();
           await deleteBackground(image.id);
+          if (!settings.bgId && settings.bgMode === "image") {
+            settings.bgMode = "cover";
+            writeSetting(KEY_BG_MODE, "cover");
+            bgMode.value = "cover";
+            galleryWrap.hidden = true;
+            applyBackground();
+          }
           renderGallery();
         });
 
