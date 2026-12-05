@@ -341,13 +341,18 @@
       document.querySelector('button[aria-label*="otificaci"]') ||
       document.querySelector('button[aria-label*="Notification"]') ||
       document.querySelector('button[aria-label*="Novedades"]') ||
+      document.querySelector('button[aria-label*="What\'s New"]') ||
       document.querySelector(".main-globalNav-notificationButton");
   }
 
   function ensureGear() {
     if (document.getElementById(GEAR_ID)) return;
     const notifications = findNotificationsButton();
-    const host = notifications?.parentElement;
+    const anchor = notifications ||
+      document.querySelector('[data-testid="user-widget-link"]') ||
+      document.querySelector(".main-userWidget-box") ||
+      document.querySelector(".main-globalNav-profileButton");
+    const host = anchor?.parentElement;
     if (!host) return;
     const button = document.createElement("button");
     button.id = GEAR_ID;
@@ -357,7 +362,7 @@
     button.title = "Configuración del tema";
     button.innerHTML = gearSvg;
     button.addEventListener("click", openSettings);
-    host.insertBefore(button, notifications);
+    host.insertBefore(button, anchor);
   }
 
   function isValidHex(value) {

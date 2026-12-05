@@ -741,6 +741,29 @@ div.GlueDropTarget.personal-library > *.active {
   1.7%, 100% { opacity: 0; transform: translateY(100vh); }
 }
 
+/* Avatar del perfil */
+.main-userWidget-box,
+.main-userWidget-avatarWrapper,
+.main-userWidget-avatarWrapper > *,
+.main-userWidget-avatarImage,
+.main-globalNav-profileButton,
+[data-testid="user-widget-link"] {
+  background-color: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  border-color: transparent !important;
+}
+
+.main-userWidget-box:hover,
+.main-userWidget-box:focus-visible,
+.main-userWidget-box:focus-within,
+.main-globalNav-profileButton:hover,
+.main-globalNav-profileButton:focus-visible {
+  background-color: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+}
+
 /* Acceso a la configuración */
 .spfxt-gear {
   display: flex;
