@@ -17,8 +17,6 @@
   --spfxt-font: "Cascadia Mono", Consolas, "Courier New", monospace;
   --spfxt-panel-opacity: 0.78;
   --spfxt-background-image: none;
-  --spfxt-scanline-display: none;
-  --spfxt-scanline-opacity: 0.12;
   --spfxt-click-flash: 1;
 
   --player-bar-height: 96px;
@@ -27,6 +25,8 @@
   --spfxt-top-opacity: 0.3;
   --spfxt-cover-brightness: 0.95;
   --spfxt-cover-saturation: 1.4;
+
+  color-scheme: dark;
 
   --encore-body-font-stack: var(--spfxt-font) !important;
   --encore-title-font-stack: var(--spfxt-font) !important;
@@ -96,6 +96,18 @@ textarea,
   caret-shape: block;
 }
 
+select,
+option,
+optgroup {
+  background-color: rgba(var(--spice-rgb-main), 0.98) !important;
+  color: var(--spfxt-text) !important;
+}
+
+option:checked {
+  background-color: rgba(var(--spfxt-accent-rgb), 0.18) !important;
+  color: var(--spfxt-accent) !important;
+}
+
 ::-webkit-scrollbar {
   width: 4px !important;
   height: 4px !important;
@@ -138,18 +150,14 @@ textarea,
   transition: background-image 800ms ease;
 }
 
-.Root__top-container > #spfxt-cover-bg {
-  grid-area: unset;
+#spfxt-cover-bg.spfxt-bg-plain {
+  filter: none;
+  transform: none;
+  transition: none;
 }
 
-.Root__top-container::after {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: 10000;
-  pointer-events: none;
-  display: var(--spfxt-scanline-display);
-  background: repeating-linear-gradient(0deg, rgba(0, 0, 0, var(--spfxt-scanline-opacity)) 0 2px, transparent 2px 4px);
+.Root__top-container > #spfxt-cover-bg {
+  grid-area: unset;
 }
 
 /* Paneles con borde terminal */
@@ -591,6 +599,11 @@ input {
   background-color: var(--spfxt-panel);
 }
 
+/* El tema usa un solo esquema; se oculta el selector del Marketplace. */
+.marketplace-header__right .marketplace-sortBox {
+  display: none !important;
+}
+
 .main-entityHeader-shadow,
 .connect-device-list-container {
   box-shadow: 0 4px 20px rgba(var(--spice-rgb-shadow), 0.4);
@@ -716,29 +729,17 @@ div.GlueDropTarget.personal-library > *.active {
   100% { clip-path: inset(0); filter: none; }
 }
 
-/* Efecto de barrido vertical */
-.Root__top-container::before {
-  content: "";
-  position: fixed;
-  left: 0;
-  right: 0;
-  top: 0;
-  height: 3px;
-  z-index: 100000;
-  pointer-events: none;
-  background: linear-gradient(to bottom, transparent, rgba(var(--spfxt-accent-rgb), 0.35), transparent);
-  box-shadow: 0 0 12px rgba(var(--spfxt-accent-rgb), 0.35);
-  opacity: 0;
-  transform: translateY(-10px);
-  animation: spfxtScanSweep 180s linear infinite;
-  animation-delay: 30s;
+@keyframes spfxtPrintLine {
+  from { clip-path: inset(0 100% 0 0); opacity: 0; }
+  to { clip-path: inset(0 0 0 0); opacity: 1; }
 }
 
-@keyframes spfxtScanSweep {
-  0% { opacity: 0; transform: translateY(-10px); }
-  0.1% { opacity: 1; }
-  1.6% { opacity: 1; transform: translateY(100vh); }
-  1.7%, 100% { opacity: 0; transform: translateY(100vh); }
+@media (prefers-reduced-motion: reduce) {
+  .spfxt-settings-body .spfxt-section > *,
+  .spfxt-gallery-wrap > *,
+  .spfxt-bg-filters > * {
+    animation: none;
+  }
 }
 
 /* Avatar del perfil */
@@ -804,6 +805,10 @@ div.GlueDropTarget.personal-library > *.active {
   backdrop-filter: blur(3px);
 }
 
+.spfxt-settings [hidden] {
+  display: none !important;
+}
+
 .spfxt-settings {
   display: flex;
   flex-direction: column;
@@ -823,6 +828,30 @@ div.GlueDropTarget.personal-library > *.active {
   gap: 16px;
   padding: 14px 18px;
   border-bottom: 2px solid var(--spfxt-frame);
+}
+
+.spfxt-settings-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.spfxt-lang {
+  min-width: 58px;
+  padding: 4px 6px;
+  background: rgba(var(--spice-rgb-main), 0.9) !important;
+  color: var(--spfxt-text) !important;
+  border: 1px solid var(--spfxt-frame) !important;
+  border-radius: 0 !important;
+  font-family: inherit;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.spfxt-lang:focus {
+  border-color: var(--spfxt-accent) !important;
+  outline: none;
 }
 
 .spfxt-settings-title {
@@ -854,6 +883,12 @@ div.GlueDropTarget.personal-library > *.active {
 .spfxt-settings-body {
   padding: 4px 18px 18px;
   overflow-y: auto;
+}
+
+.spfxt-settings-body .spfxt-section > *,
+.spfxt-gallery-wrap > *,
+.spfxt-bg-filters > * {
+  animation: spfxtPrintLine 220ms steps(18, end) both;
 }
 
 .spfxt-section {
@@ -942,7 +977,8 @@ select.spfxt-control option {
   border-radius: 0;
 }
 
-#spfxt-color-hex {
+#spfxt-color-hex,
+#spfxt-bg-color-hex {
   width: 96px;
   text-align: center;
   text-transform: uppercase;
@@ -986,10 +1022,29 @@ select.spfxt-control option {
   margin-bottom: 8px;
 }
 
+.spfxt-url-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.spfxt-url-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.spfxt-url-row .spfxt-upload {
+  flex: 0 0 auto;
+}
+
 .spfxt-upload {
   padding: 5px 10px;
   color: var(--spfxt-accent);
+  background: transparent !important;
+  border: 0;
   box-shadow: inset 0 0 0 1px var(--spfxt-accent);
+  font-family: inherit;
   font-size: 12px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -997,7 +1052,18 @@ select.spfxt-control option {
 }
 
 .spfxt-upload:hover {
-  background: rgba(var(--spfxt-accent-rgb), 0.12);
+  background: rgba(var(--spfxt-accent-rgb), 0.12) !important;
+}
+
+.spfxt-upload:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+
+.spfxt-gallery-status {
+  margin: 6px 0 0;
+  color: var(--spfxt-accent);
+  font-size: 11px;
 }
 
 .spfxt-gallery-hint {
