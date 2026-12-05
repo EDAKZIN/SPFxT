@@ -1,13 +1,24 @@
-// Tema SPFxT: adapta colores y fondo a la cancion y expone un panel de ajustes.
+// Tema SPFxT: adapta colores y fondo a la canción y expone un panel de ajustes.
 
 (function spfxtTheme() {
   const BG_ID = "spfxt-cover-bg";
   const GEAR_ID = "spfxt-settings-gear";
   const KEY_COLOR_MODE = "spfxt-color-mode";
   const KEY_COLOR = "spfxt-color";
+  const KEY_BG_MODE = "spfxt-bg-mode";
+  const KEY_BG_ID = "spfxt-bg-id";
+  const KEY_BG_BLUR = "spfxt-bg-blur";
+  const KEY_BG_BRIGHTNESS = "spfxt-bg-brightness";
+  const KEY_BG_SATURATION = "spfxt-bg-saturation";
   const DEFAULT_COLOR = "#b0e0ff";
   const REPO_URL = "https://github.com/EDAKZIN/SPFxT";
+  const BG_DB = "spfxt-backgrounds";
+  const BG_DB_VERSION = 1;
+  const BG_STORE = "images";
   let lastUri = null;
+  let dbPromise = null;
+  let backgroundUrl = null;
+  let backgroundToken = 0;
 
   if (!window.Spicetify?.Player?.data || !document.querySelector(".Root__top-container")) {
     setTimeout(spfxtTheme, 300);
@@ -27,13 +38,18 @@
     try {
       localStorage.setItem(key, value);
     } catch (e) {
-      console.warn("[SPFxT] no se pudo guardar la configuracion", e);
+      console.warn("[SPFxT] no se pudo guardar la configuración", e);
     }
   }
 
   const settings = {
     colorMode: readSetting(KEY_COLOR_MODE, "dynamic"),
     color: readSetting(KEY_COLOR, DEFAULT_COLOR),
+    bgMode: readSetting(KEY_BG_MODE, "cover"),
+    bgId: readSetting(KEY_BG_ID, ""),
+    blur: Number(readSetting(KEY_BG_BLUR, "18")),
+    brightness: Number(readSetting(KEY_BG_BRIGHTNESS, "0.95")),
+    saturation: Number(readSetting(KEY_BG_SATURATION, "1.4")),
   };
 
   // Conversión y utilidades de color
@@ -129,11 +145,107 @@
     return raw.startsWith("spotify:image:") ? "https://i.scdn.co/image/" + raw.split(":")[2] : raw;
   }
 
-  function updateBackground(item) {
-    const url = coverUrl(item);
-    if (!url) return;
+  // Galería de fondos
+  function openDb() {
+    if (dbPromise) return dbPromise;
+    dbPromise = new Promise((resolve, reject) => {
+      const request = indexedDB.open(BG_DB, BG_DB_VERSION);
+      request.onupgradeneeded = () => {
+        const db = request.result;
+        if (!db.objectStoreNames.contains(BG_STORE)) db.createObjectStore(BG_STORE, { keyPath: "id" });
+      };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    return dbPromise;
+  }
+
+  function dbRun(mode, run) {
+    return openDb().then((db) => new Promise((resolve, reject) => {
+      const request = run(db.transaction(BG_STORE, mode).objectStore(BG_STORE));
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    }));
+  }
+
+  async function listBackgrounds() {
+    try {
+      const all = (await dbRun("readonly", (store) => store.getAll())) || [];
+      return all.sort((a, b) => b.added - a.added);
+    } catch (e) {
+      console.warn("[SPFxT] no se pudo leer la Galería de fondos", e);
+      return [];
+    }
+  }
+
+  async function addBackgrounds(files) {
+    for (const file of files) {
+      if (!file.type.startsWith("image/")) continue;
+      const entry = {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        name: file.name,
+        added: Date.now(),
+        blob: file,
+      };
+      await dbRun("readwrite", (store) => store.put(entry));
+    }
+  }
+
+  async function getBackground(id) {
+    try {
+      return await dbRun("readonly", (store) => store.get(id));
+    } catch (e) {
+      console.warn("[SPFxT] no se pudo leer la imagen de fondo", e);
+      return null;
+    }
+  }
+
+  async function deleteBackground(id) {
+    try {
+      await dbRun("readwrite", (store) => store.delete(id));
+    } catch (e) {
+      console.warn("[SPFxT] no se pudo borrar la imagen de fondo", e);
+    }
+    if (settings.bgId === id) {
+      settings.bgId = "";
+      writeSetting(KEY_BG_ID, "");
+      applyBackground();
+    }
+  }
+
+  function applyBackgroundAppearance() {
+    const root = document.documentElement.style;
+    root.setProperty("--spfxt-cover-blur", `${settings.blur}px`);
+    root.setProperty("--spfxt-cover-brightness", String(settings.brightness));
+    root.setProperty("--spfxt-cover-saturation", String(settings.saturation));
+  }
+
+  function releaseBackground() {
+    if (backgroundUrl) URL.revokeObjectURL(backgroundUrl);
+    backgroundUrl = null;
+  }
+
+  async function applyBackground() {
+    const token = ++backgroundToken;
     const bg = ensureBackground();
-    if (bg) bg.style.backgroundImage = `url("${url}")`;
+    if (!bg) return;
+
+    if (settings.bgMode === "image" && settings.bgId) {
+      const entry = await getBackground(settings.bgId);
+      if (token !== backgroundToken) return;
+      if (entry?.blob) {
+        releaseBackground();
+        backgroundUrl = URL.createObjectURL(entry.blob);
+        bg.style.backgroundImage = `url("${backgroundUrl}")`;
+        return;
+      }
+    }
+
+    const url = coverUrl(Spicetify.Player.data?.item);
+    if (url) {
+      releaseBackground();
+      bg.style.backgroundImage = `url("${url}")`;
+    }
   }
 
   // Muestreo de colores de la portada
@@ -193,14 +305,14 @@
       try {
         colors = await canvasColors(url);
       } catch (e) {
-        console.warn("[SPFxT] fallo la extraccion desde canvas, probando Spicetify", e);
+        console.warn("[SPFxT] fallo la extracción desde canvas, probando Spicetify", e);
       }
     }
     if (!colors) {
       try {
         colors = await spicetifyColors(item.uri);
       } catch (e) {
-        console.warn("[SPFxT] fallo la extraccion con Spicetify", e);
+        console.warn("[SPFxT] fallo la extracción con Spicetify", e);
       }
     }
     if (colors && item.uri === lastUri && settings.colorMode === "dynamic") {
@@ -212,11 +324,12 @@
     const item = Spicetify.Player.data?.item;
     if (!item || item.uri === lastUri) return;
     lastUri = item.uri;
-    updateBackground(item);
+    if (settings.bgMode === "cover") applyBackground();
+    else if (!backgroundUrl) applyBackground();
     if (settings.colorMode === "dynamic") updateDynamic(item);
   }
 
-  // Ventana de ajustes y boton de acceso
+  // Ventana de ajustes y botón de acceso
   const gearSvg = `
     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="butt" stroke-linejoin="miter">
       <path d="M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065" />
@@ -240,8 +353,8 @@
     button.id = GEAR_ID;
     button.type = "button";
     button.className = "spfxt-gear";
-    button.setAttribute("aria-label", "Configuracion del tema");
-    button.title = "Configuracion del tema";
+    button.setAttribute("aria-label", "Configuración del tema");
+    button.title = "Configuración del tema";
     button.innerHTML = gearSvg;
     button.addEventListener("click", openSettings);
     host.insertBefore(button, notifications);
@@ -253,9 +366,9 @@
 
   function settingsMarkup() {
     return `
-      <div class="spfxt-settings" role="dialog" aria-modal="true" aria-label="Configuracion del tema">
+      <div class="spfxt-settings" role="dialog" aria-modal="true" aria-label="Configuración del tema">
         <div class="spfxt-settings-head">
-          <span class="spfxt-settings-title">&gt; CONFIGURACION</span>
+          <span class="spfxt-settings-title">&gt; configuración</span>
           <button type="button" class="spfxt-settings-close" aria-label="Cerrar">&times;</button>
         </div>
         <div class="spfxt-settings-body">
@@ -264,7 +377,7 @@
             <div class="spfxt-row">
               <label for="spfxt-color-mode">Modo de color</label>
               <select id="spfxt-color-mode" class="spfxt-control">
-                <option value="dynamic">Dinamico</option>
+                <option value="dynamic">Dinámico</option>
                 <option value="manual">Manual</option>
               </select>
             </div>
@@ -276,21 +389,51 @@
               </div>
             </div>
           </section>
+          <section class="spfxt-section">
+            <h3 class="spfxt-section-title">Fondo</h3>
+            <div class="spfxt-row">
+              <label for="spfxt-bg-mode">Origen</label>
+              <select id="spfxt-bg-mode" class="spfxt-control">
+                <option value="cover">Portada</option>
+                <option value="image">Imagen</option>
+              </select>
+            </div>
+            <div id="spfxt-gallery-wrap" class="spfxt-gallery-wrap" ${settings.bgMode === "image" ? "" : "hidden"}>
+              <div class="spfxt-gallery-head">
+                <label class="spfxt-upload" for="spfxt-bg-upload">Añadir imágenes</label>
+                <input id="spfxt-bg-upload" type="file" accept="image/*" multiple hidden>
+                <span class="spfxt-gallery-hint">Se guardan en este equipo</span>
+              </div>
+              <div id="spfxt-gallery" class="spfxt-gallery"></div>
+            </div>
+            <div class="spfxt-row">
+              <label for="spfxt-bg-blur">Desenfoque</label>
+              <div class="spfxt-range">
+                <input id="spfxt-bg-blur" type="range" min="0" max="40" step="1" value="${settings.blur}">
+                <output id="spfxt-bg-blur-value">${settings.blur}px</output>
+              </div>
+            </div>
+            <div class="spfxt-row">
+              <label for="spfxt-bg-brightness">Brillo</label>
+              <div class="spfxt-range">
+                <input id="spfxt-bg-brightness" type="range" min="30" max="150" step="1" value="${Math.round(settings.brightness * 100)}">
+                <output id="spfxt-bg-brightness-value">${Math.round(settings.brightness * 100)}%</output>
+              </div>
+            </div>
+            <div class="spfxt-row">
+              <label for="spfxt-bg-saturation">Saturación</label>
+              <div class="spfxt-range">
+                <input id="spfxt-bg-saturation" type="range" min="0" max="200" step="1" value="${Math.round(settings.saturation * 100)}">
+                <output id="spfxt-bg-saturation-value">${Math.round(settings.saturation * 100)}%</output>
+              </div>
+            </div>
+          </section>
           <section class="spfxt-section spfxt-credits">
-            <h3 class="spfxt-section-title">Creditos</h3>
-            <p>Tema creado por <a class="spfxt-credit-link" href="${REPO_URL}" aria-disabled="true" title="El repositorio se publicara proximamente">EDAKZIN</a></p>
+            <h3 class="spfxt-section-title">Créditos</h3>
+            <p>Tema creado por <a class="spfxt-credit-link" href="${REPO_URL}" aria-disabled="true" title="El repositorio se publicará próximamente">EDAKZIN</a></p>
           </section>
         </div>
       </div>`;
-  }
-
-  function navigate(url) {
-    try {
-      if (Spicetify?.Platform?.openExternal) Spicetify.Platform.openExternal(url, "_blank");
-      else window.open(url, "_blank");
-    } catch (e) {
-      console.warn("[SPFxT] no se pudo abrir el enlace", e);
-    }
   }
 
   function openSettings() {
@@ -301,7 +444,17 @@
     overlay.innerHTML = settingsMarkup();
     document.body.appendChild(overlay);
 
-    const close = () => overlay.remove();
+    const thumbUrls = [];
+    let onKeyDown = null;
+    const close = () => {
+      if (onKeyDown) document.removeEventListener("keydown", onKeyDown);
+      thumbUrls.splice(0).forEach((url) => URL.revokeObjectURL(url));
+      overlay.remove();
+    };
+    onKeyDown = (e) => {
+      if (e.key === "Escape") close();
+    };
+    document.addEventListener("keydown", onKeyDown);
     overlay.addEventListener("click", (e) => {
       if (e.target === overlay) close();
     });
@@ -344,13 +497,121 @@
       applyManualColor();
     });
 
-    const onKeyDown = (e) => {
-      if (e.key === "Escape") {
-        close();
-        document.removeEventListener("keydown", onKeyDown);
+    const bgMode = overlay.querySelector("#spfxt-bg-mode");
+    const galleryWrap = overlay.querySelector("#spfxt-gallery-wrap");
+    const gallery = overlay.querySelector("#spfxt-gallery");
+    const upload = overlay.querySelector("#spfxt-bg-upload");
+    const blur = overlay.querySelector("#spfxt-bg-blur");
+    const blurValue = overlay.querySelector("#spfxt-bg-blur-value");
+    const brightness = overlay.querySelector("#spfxt-bg-brightness");
+    const brightnessValue = overlay.querySelector("#spfxt-bg-brightness-value");
+    const saturation = overlay.querySelector("#spfxt-bg-saturation");
+    const saturationValue = overlay.querySelector("#spfxt-bg-saturation-value");
+
+    bgMode.value = settings.bgMode;
+    galleryWrap.hidden = settings.bgMode !== "image";
+
+    async function renderGallery() {
+      const images = await listBackgrounds();
+      thumbUrls.splice(0).forEach((url) => URL.revokeObjectURL(url));
+      gallery.textContent = "";
+      if (!images.length) {
+        const empty = document.createElement("p");
+        empty.className = "spfxt-gallery-empty";
+        empty.textContent = "No hay imágenes todavía. Añade una para usarla de fondo.";
+        gallery.appendChild(empty);
+        return;
       }
-    };
-    document.addEventListener("keydown", onKeyDown);
+      for (const image of images) {
+        const item = document.createElement("div");
+        item.className = "spfxt-gallery-item" + (image.id === settings.bgId ? " is-active" : "");
+
+        const thumb = document.createElement("button");
+        thumb.type = "button";
+        thumb.className = "spfxt-gallery-thumb";
+        thumb.title = image.name || "Imagen de fondo";
+        const url = URL.createObjectURL(image.blob);
+        thumbUrls.push(url);
+        const img = document.createElement("img");
+        img.src = url;
+        img.alt = image.name || "";
+        thumb.appendChild(img);
+        thumb.addEventListener("click", () => {
+          settings.bgId = image.id;
+          settings.bgMode = "image";
+          writeSetting(KEY_BG_ID, image.id);
+          writeSetting(KEY_BG_MODE, "image");
+          bgMode.value = "image";
+          galleryWrap.hidden = false;
+          applyBackground();
+          renderGallery();
+        });
+
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "spfxt-gallery-remove";
+        remove.setAttribute("aria-label", "Quitar imagen");
+        remove.textContent = "\u00d7";
+        remove.addEventListener("click", async (e) => {
+          e.stopPropagation();
+          await deleteBackground(image.id);
+          renderGallery();
+        });
+
+        item.append(thumb, remove);
+        gallery.appendChild(item);
+      }
+    }
+
+    bgMode.addEventListener("change", () => {
+      settings.bgMode = bgMode.value;
+      writeSetting(KEY_BG_MODE, settings.bgMode);
+      galleryWrap.hidden = settings.bgMode !== "image";
+      applyBackground();
+    });
+
+    upload.addEventListener("change", async () => {
+      const files = Array.from(upload.files || []);
+      if (!files.length) return;
+      await addBackgrounds(files);
+      upload.value = "";
+      const images = await listBackgrounds();
+      if (!settings.bgId && images.length) {
+        settings.bgId = images[0].id;
+        writeSetting(KEY_BG_ID, images[0].id);
+      }
+      settings.bgMode = "image";
+      writeSetting(KEY_BG_MODE, "image");
+      bgMode.value = "image";
+      galleryWrap.hidden = false;
+      applyBackground();
+      renderGallery();
+    });
+
+    blur.addEventListener("input", () => {
+      settings.blur = Number(blur.value);
+      blurValue.textContent = `${settings.blur}px`;
+      writeSetting(KEY_BG_BLUR, String(settings.blur));
+      applyBackgroundAppearance();
+    });
+
+    brightness.addEventListener("input", () => {
+      const percent = Number(brightness.value);
+      settings.brightness = percent / 100;
+      brightnessValue.textContent = `${percent}%`;
+      writeSetting(KEY_BG_BRIGHTNESS, String(settings.brightness));
+      applyBackgroundAppearance();
+    });
+
+    saturation.addEventListener("input", () => {
+      const percent = Number(saturation.value);
+      settings.saturation = percent / 100;
+      saturationValue.textContent = `${percent}%`;
+      writeSetting(KEY_BG_SATURATION, String(settings.saturation));
+      applyBackgroundAppearance();
+    });
+
+    renderGallery();
   }
 
   document.documentElement.classList.toggle("spfxt-cover-bg", true);
@@ -359,10 +620,12 @@
     if (!document.getElementById(BG_ID)) {
       lastUri = null;
       refresh();
+      applyBackground();
     }
   }).observe(document.body, { childList: true, subtree: false });
   setInterval(ensureGear, 1000);
 
+  applyBackgroundAppearance();
   if (settings.colorMode === "manual") applyManualColor();
   ensureGear();
   refresh();

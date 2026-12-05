@@ -26,6 +26,7 @@
   --spfxt-side-opacity: 0.4;
   --spfxt-top-opacity: 0.3;
   --spfxt-cover-brightness: 0.95;
+  --spfxt-cover-saturation: 1.4;
 
   --encore-body-font-stack: var(--spfxt-font) !important;
   --encore-title-font-stack: var(--spfxt-font) !important;
@@ -132,7 +133,7 @@ textarea,
   z-index: -1;
   pointer-events: none;
   background: center / cover no-repeat;
-  filter: blur(var(--spfxt-cover-blur)) brightness(var(--spfxt-cover-brightness)) saturate(1.4);
+  filter: blur(var(--spfxt-cover-blur)) brightness(var(--spfxt-cover-brightness)) saturate(var(--spfxt-cover-saturation));
   transform: scale(1.15);
   transition: background-image 800ms ease;
 }
@@ -947,4 +948,126 @@ select.spfxt-control option {
     flex-direction: column;
     gap: 8px;
   }
+}
+
+/* Fondos guardados */
+.spfxt-gallery-wrap {
+  margin: 12px 0 4px;
+}
+
+.spfxt-gallery-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.spfxt-upload {
+  padding: 5px 10px;
+  color: var(--spfxt-accent);
+  box-shadow: inset 0 0 0 1px var(--spfxt-accent);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.spfxt-upload:hover {
+  background: rgba(var(--spfxt-accent-rgb), 0.12);
+}
+
+.spfxt-gallery-hint {
+  color: var(--spfxt-muted);
+  font-size: 11px;
+}
+
+.spfxt-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 8px;
+  max-height: 210px;
+  padding: 2px;
+  overflow-y: auto;
+}
+
+.spfxt-gallery-item {
+  position: relative;
+  aspect-ratio: 16 / 10;
+}
+
+.spfxt-gallery-thumb {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  overflow: hidden;
+  background: transparent !important;
+  border: 1px solid var(--spfxt-frame) !important;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.spfxt-gallery-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.spfxt-gallery-item.is-active .spfxt-gallery-thumb {
+  border-color: var(--spfxt-accent) !important;
+  box-shadow: inset 0 0 0 2px var(--spfxt-accent);
+}
+
+.spfxt-gallery-thumb:hover {
+  border-color: var(--spfxt-accent) !important;
+}
+
+.spfxt-gallery-remove {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  color: var(--spfxt-text);
+  background: rgba(0, 0, 0, 0.75) !important;
+  border: 1px solid var(--spfxt-frame);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.spfxt-gallery-remove:hover {
+  color: var(--spfxt-accent);
+  border-color: var(--spfxt-accent);
+}
+
+.spfxt-gallery-empty {
+  grid-column: 1 / -1;
+  margin: 6px 0;
+  color: var(--spfxt-muted);
+  font-size: 12px;
+}
+
+.spfxt-range {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.spfxt-range input[type="range"] {
+  width: 160px;
+  padding: 0;
+  background: transparent !important;
+  border: 0 !important;
+  accent-color: var(--spfxt-accent);
+}
+
+.spfxt-range output {
+  min-width: 44px;
+  color: var(--spfxt-muted);
+  font-size: 12px;
+  text-align: right;
 }
