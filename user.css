@@ -765,7 +765,7 @@ div.GlueDropTarget.personal-library > *.active {
 }
 
 /* Acceso a la configuración */
-.spfxt-gear {
+#spfxt-settings-gear {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -779,13 +779,13 @@ div.GlueDropTarget.personal-library > *.active {
   cursor: pointer;
 }
 
-.spfxt-gear svg {
+#spfxt-settings-gear svg {
   width: 17px;
   height: 17px;
 }
 
-.spfxt-gear:hover,
-.spfxt-gear:focus-visible {
+#spfxt-settings-gear:hover,
+#spfxt-settings-gear:focus-visible {
   color: var(--spfxt-accent);
   box-shadow: inset 0 0 0 1px var(--spfxt-frame);
   outline: none;
