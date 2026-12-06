@@ -735,10 +735,9 @@ div.GlueDropTarget.personal-library > *.active {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .spfxt-settings-body .spfxt-section > *,
-  .spfxt-gallery-wrap > *,
-  .spfxt-bg-filters > * {
-    animation: none;
+  .spfxt-settings,
+  .spfxt-settings * {
+    animation: none !important;
   }
 }
 
@@ -885,9 +884,13 @@ div.GlueDropTarget.personal-library > *.active {
   overflow-y: auto;
 }
 
-.spfxt-settings-body .spfxt-section > *,
-.spfxt-gallery-wrap > *,
-.spfxt-bg-filters > * {
+.spfxt-settings-head > *,
+.spfxt-section > *:not(.spfxt-gallery-wrap):not(.spfxt-bg-filters),
+.spfxt-origin-tabs > *,
+.spfxt-origin-panel > *,
+.spfxt-bg-filters > *,
+.spfxt-gallery > *,
+.spfxt-gallery-wrap > .spfxt-gallery-hint {
   animation: spfxtPrintLine 220ms steps(18, end) both;
 }
 
@@ -1064,6 +1067,8 @@ select.spfxt-control option {
 }
 
 .spfxt-upload {
+  display: inline-flex;
+  align-items: center;
   padding: 5px 10px;
   color: var(--spfxt-accent);
   background: transparent !important;
@@ -1071,6 +1076,7 @@ select.spfxt-control option {
   box-shadow: inset 0 0 0 1px var(--spfxt-accent);
   font-family: inherit;
   font-size: 12px;
+  line-height: 1.2;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   cursor: pointer;
@@ -1092,8 +1098,10 @@ select.spfxt-control option {
 }
 
 .spfxt-gallery-hint {
+  margin: 6px 0 0;
   color: var(--spfxt-muted);
   font-size: 11px;
+  line-height: 1.4;
 }
 
 .spfxt-gallery {
