@@ -18,10 +18,25 @@
   const DEFAULT_LANG = "es";
   const REPO_URL = "https://github.com/EDAKZIN/SPFxT";
   const BG_DB = "spfxt-backgrounds";
-  const BG_DB_VERSION = 1;
+  const BG_DB_VERSION = 2;
   const BG_STORE = "images";
+  const META_STORE = "meta";
+  const SETTINGS_ID = "settings";
+  const SETTING_KEYS = [
+    KEY_COLOR_MODE,
+    KEY_COLOR,
+    KEY_BG_MODE,
+    KEY_BG_ID,
+    KEY_BG_ORIGIN,
+    KEY_BG_COLOR,
+    KEY_BG_BLUR,
+    KEY_BG_BRIGHTNESS,
+    KEY_BG_SATURATION,
+    KEY_LANG,
+  ];
   let lastUri = null;
   let dbPromise = null;
+  let backupTimer = null;
   let backgroundUrl = null;
   let backgroundToken = 0;
 
@@ -33,33 +48,51 @@
   function readSetting(key, fallback) {
     try {
       const value = localStorage.getItem(key);
-      return value === null ? fallback : value;
+      return value === null || value === "" ? fallback : value;
     } catch (e) {
       return fallback;
     }
   }
 
+  function readNumber(key, fallback, min, max) {
+    const raw = readSetting(key, "");
+    const value = Number(raw);
+    if (raw === "" || !Number.isFinite(value)) return fallback;
+    return Math.min(max, Math.max(min, value));
+  }
+
   function writeSetting(key, value) {
     try {
       localStorage.setItem(key, value);
+      scheduleSettingsBackup();
     } catch (e) {
       console.warn("[SPFxT] no se pudo guardar la configuración", e);
     }
   }
 
-  const savedBgColor = readSetting(KEY_BG_COLOR, DEFAULT_BG_COLOR);
-  const settings = {
-    colorMode: readSetting(KEY_COLOR_MODE, "dynamic"),
-    color: readSetting(KEY_COLOR, DEFAULT_COLOR),
-    bgMode: readSetting(KEY_BG_MODE, "cover"),
-    bgId: readSetting(KEY_BG_ID, ""),
-    bgOrigin: readSetting(KEY_BG_ORIGIN, "local") === "url" ? "url" : "local",
-    bgColor: isValidHex(savedBgColor) ? savedBgColor.toLowerCase() : DEFAULT_BG_COLOR,
-    blur: Number(readSetting(KEY_BG_BLUR, "18")),
-    brightness: Number(readSetting(KEY_BG_BRIGHTNESS, "0.95")),
-    saturation: Number(readSetting(KEY_BG_SATURATION, "1.4")),
-    lang: readSetting(KEY_LANG, DEFAULT_LANG) === "en" ? "en" : "es",
-  };
+  function loadSettings() {
+    const savedColor = readSetting(KEY_COLOR, DEFAULT_COLOR);
+    const savedBgColor = readSetting(KEY_BG_COLOR, DEFAULT_BG_COLOR);
+    const savedMode = readSetting(KEY_BG_MODE, "cover");
+    return {
+      colorMode: readSetting(KEY_COLOR_MODE, "dynamic") === "manual" ? "manual" : "dynamic",
+      color: isValidHex(savedColor) ? savedColor.toLowerCase() : DEFAULT_COLOR,
+      bgMode: ["cover", "image", "color"].includes(savedMode) ? savedMode : "cover",
+      bgId: readSetting(KEY_BG_ID, ""),
+      bgOrigin: readSetting(KEY_BG_ORIGIN, "local") === "url" ? "url" : "local",
+      bgColor: isValidHex(savedBgColor) ? savedBgColor.toLowerCase() : DEFAULT_BG_COLOR,
+      blur: readNumber(KEY_BG_BLUR, 18, 0, 40),
+      brightness: readNumber(KEY_BG_BRIGHTNESS, 0.95, 0.3, 1.5),
+      saturation: readNumber(KEY_BG_SATURATION, 1.4, 0, 2),
+      lang: readSetting(KEY_LANG, DEFAULT_LANG) === "en" ? "en" : "es",
+    };
+  }
+
+  const settings = loadSettings();
+
+  function reloadSettings() {
+    Object.assign(settings, loadSettings());
+  }
 
   // Textos del panel. Para sumar un idioma, copia una entrada y traduce sus valores.
   const I18N = {
@@ -241,24 +274,39 @@
   // Galería de fondos
   function openDb() {
     if (dbPromise) return dbPromise;
+    if (!window.indexedDB) return Promise.reject(new Error("IndexedDB no disponible"));
     dbPromise = new Promise((resolve, reject) => {
       const request = indexedDB.open(BG_DB, BG_DB_VERSION);
       request.onupgradeneeded = () => {
         const db = request.result;
         if (!db.objectStoreNames.contains(BG_STORE)) db.createObjectStore(BG_STORE, { keyPath: "id" });
+        if (!db.objectStoreNames.contains(META_STORE)) db.createObjectStore(META_STORE, { keyPath: "id" });
       };
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const db = request.result;
+        db.onversionchange = () => db.close();
+        resolve(db);
+      };
+      request.onblocked = () => {
+        console.warn("[SPFxT] la galería está bloqueada por otra ventana de Spotify");
+      };
+      request.onerror = () => {
+        dbPromise = null;
+        reject(request.error);
+      };
     });
     return dbPromise;
   }
 
-  function dbRun(mode, run) {
+  function dbRun(mode, run, storeName = BG_STORE) {
     return openDb().then((db) => new Promise((resolve, reject) => {
-      const request = run(db.transaction(BG_STORE, mode).objectStore(BG_STORE));
+      const request = run(db.transaction(storeName, mode).objectStore(storeName));
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
-    }));
+    })).catch((e) => {
+      dbPromise = null;
+      throw e;
+    });
   }
 
   async function listBackgrounds() {
@@ -267,8 +315,57 @@
       return all.sort((a, b) => b.added - a.added);
     } catch (e) {
       console.warn("[SPFxT] no se pudo leer la Galería de fondos", e);
-      return [];
+      return null;
     }
+  }
+
+  async function writeSettingsBackup() {
+    const data = { id: SETTINGS_ID };
+    for (const key of SETTING_KEYS) {
+      const value = readSetting(key, null);
+      if (value !== null) data[key] = value;
+    }
+    try {
+      await dbRun("readwrite", (store) => store.put(data), META_STORE);
+    } catch (e) {
+      // El respaldo es opcional; localStorage sigue siendo la fuente principal.
+    }
+  }
+
+  function scheduleSettingsBackup() {
+    clearTimeout(backupTimer);
+    backupTimer = setTimeout(writeSettingsBackup, 500);
+  }
+
+  async function restoreSettingsBackup() {
+    try {
+      const data = await dbRun("readonly", (store) => store.get(SETTINGS_ID), META_STORE);
+      if (!data) return;
+      for (const key of SETTING_KEYS) {
+        if (localStorage.getItem(key) === null && data[key] !== undefined) {
+          localStorage.setItem(key, data[key]);
+        }
+      }
+    } catch (e) {
+      // Sin respaldo disponible; se conserva lo que haya en localStorage.
+    }
+  }
+
+  async function reconcileBackground() {
+    if (settings.bgMode !== "image") return;
+    const current = settings.bgId ? await getBackground(settings.bgId) : null;
+    if (current) return;
+    const images = await listBackgrounds();
+    if (!images) return;
+    if (images.length) {
+      settings.bgId = images[0].id;
+      writeSetting(KEY_BG_ID, settings.bgId);
+      return;
+    }
+    settings.bgId = "";
+    writeSetting(KEY_BG_ID, "");
+    settings.bgMode = "cover";
+    writeSetting(KEY_BG_MODE, "cover");
   }
 
   async function addBackgrounds(files) {
@@ -612,7 +709,9 @@
     overlay.innerHTML = settingsMarkup();
     document.body.appendChild(overlay);
 
-    overlay.querySelectorAll(".spfxt-section > *, .spfxt-gallery-wrap > *, .spfxt-bg-filters > *").forEach((el, i) => {
+    overlay.querySelectorAll(
+      ".spfxt-settings-head > *, .spfxt-section > *:not(.spfxt-gallery-wrap):not(.spfxt-bg-filters), .spfxt-origin-tabs > *, .spfxt-origin-panel > *, .spfxt-bg-filters > *, .spfxt-gallery > *, .spfxt-gallery-wrap > .spfxt-gallery-hint"
+    ).forEach((el, i) => {
       el.style.animationDelay = `${Math.min(i * 25, 250)}ms`;
     });
 
@@ -738,7 +837,7 @@
       galleryStatus.hidden = !message;
     }
 
-    function selectImage(entry) {
+    function selectImage(entry, refresh = false) {
       settings.bgId = entry.id;
       settings.bgMode = "image";
       writeSetting(KEY_BG_ID, entry.id);
@@ -746,11 +845,17 @@
       bgMode.value = "image";
       syncBackgroundVisibility();
       applyBackground();
-      renderGallery();
+      if (refresh) {
+        renderGallery();
+        return;
+      }
+      gallery.querySelectorAll(".spfxt-gallery-item").forEach((item) => {
+        item.classList.toggle("is-active", item.dataset.id === entry.id);
+      });
     }
 
     async function renderGallery() {
-      const images = await listBackgrounds();
+      const images = (await listBackgrounds()) || [];
       thumbUrls.splice(0).forEach((url) => URL.revokeObjectURL(url));
       gallery.textContent = "";
       if (!images.length) {
@@ -763,6 +868,8 @@
       for (const image of images) {
         const item = document.createElement("div");
         item.className = "spfxt-gallery-item" + (image.id === settings.bgId ? " is-active" : "");
+        item.dataset.id = image.id;
+        item.style.animationDelay = `${Math.min(gallery.childElementCount * 25, 250)}ms`;
 
         const thumb = document.createElement("button");
         thumb.type = "button";
@@ -786,13 +893,21 @@
         remove.textContent = "\u00d7";
         remove.addEventListener("click", async (e) => {
           e.stopPropagation();
+          const wasActive = settings.bgId === image.id;
           await deleteBackground(image.id);
-          if (!settings.bgId && settings.bgMode === "image") {
-            settings.bgMode = "cover";
-            writeSetting(KEY_BG_MODE, "cover");
-            bgMode.value = "cover";
-            syncBackgroundVisibility();
-            applyBackground();
+          if (wasActive || !settings.bgId) {
+            const remaining = await listBackgrounds();
+            if (remaining?.length) {
+              selectImage(remaining[0], true);
+              return;
+            }
+            if (remaining) {
+              settings.bgMode = "cover";
+              writeSetting(KEY_BG_MODE, "cover");
+              bgMode.value = "cover";
+              syncBackgroundVisibility();
+              applyBackground();
+            }
           }
           renderGallery();
         });
@@ -815,7 +930,7 @@
       await addBackgrounds(files);
       upload.value = "";
       const images = await listBackgrounds();
-      if (images.length) selectImage(images[0]);
+      if (images?.length) selectImage(images[0], true);
     });
 
     urlAdd.addEventListener("click", async () => {
@@ -829,7 +944,7 @@
       try {
         const entry = await addBackgroundFromUrl(value);
         urlInput.value = "";
-        selectImage(entry);
+        selectImage(entry, true);
       } catch (e) {
         setStatus(t("loadError"));
       } finally {
@@ -900,10 +1015,31 @@
       applyBackground();
     }
   }).observe(document.body, { childList: true, subtree: false });
-  setInterval(ensureGear, 1000);
 
-  applyBackgroundAppearance();
-  if (settings.colorMode === "manual") applyManualColor();
-  ensureGear();
-  refresh();
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") writeSettingsBackup();
+  });
+
+  function withTimeout(promise, ms) {
+    return Promise.race([
+      promise.catch(() => null),
+      new Promise((resolve) => setTimeout(resolve, ms)),
+    ]);
+  }
+
+  async function bootstrap() {
+    // Si localStorage se vació, el respaldo de IndexedDB devuelve la configuración.
+    await withTimeout(restoreSettingsBackup(), 1200);
+    reloadSettings();
+    await withTimeout(reconcileBackground(), 1200);
+
+    applyBackgroundAppearance();
+    if (settings.colorMode === "manual") applyManualColor();
+    ensureGear();
+    refresh();
+    setInterval(ensureGear, 1000);
+    scheduleSettingsBackup();
+  }
+
+  bootstrap();
 })();
