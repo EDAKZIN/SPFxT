@@ -194,6 +194,21 @@ option:checked {
   background: var(--spfxt-side) !important;
 }
 
+.spfxt-cover-bg .Root__main-view {
+  --background-base: var(--spfxt-side) !important;
+  background-color: var(--spfxt-side) !important;
+}
+
+.spfxt-cover-bg .Root__right-sidebar {
+  --background-base: transparent !important;
+  --background-elevated-base: transparent !important;
+  --section-background-base: transparent !important;
+}
+
+.main-nowPlayingView-section {
+  background-color: transparent !important;
+}
+
 .spfxt-cover-bg .Root__globalNav {
   background: var(--spfxt-top) !important;
 }
@@ -642,7 +657,8 @@ span.artist-artistVerifiedBadge-badge svg:nth-child(1) {
 }
 
 .main-entityHeader-background.main-entityHeader-overlay:after {
-  background-image: linear-gradient(transparent, transparent), linear-gradient(var(--spfxt-panel), var(--spfxt-panel));
+  background-color: transparent !important;
+  background-image: none !important;
 }
 
 .artist-artistOverview-overview .main-entityHeader-withBackgroundImage h1 {
@@ -691,22 +707,62 @@ div.GlueDropTarget.personal-library > *.active {
   color: var(--spfxt-frame) !important;
 }
 
-/* Movimiento reducido y transiciones */
-@media (prefers-reduced-motion: no-preference) {
-  .main-entityHeader-title h1 {
-    animation: spfxtType 420ms steps(12, end);
-  }
-
-  .main-entityHeader-title h1::after {
-    content: "_";
-    animation: spfxtCaretOnce 1.2s steps(1, end) forwards;
-  }
-
-  [role="dialog"],
-  .GenericModal {
-    animation: spfxtCrtIn 240ms steps(6, end);
-  }
+/* Animaciones de entrada de vistas */
+.main-entityHeader-title h1 {
+  animation: spfxtType 420ms steps(12, end) both;
+  animation-delay: 100ms;
 }
+
+.main-entityHeader-title h1::after {
+  content: "_";
+  animation: spfxtCaretOnce 1.2s steps(1, end) forwards;
+  animation-delay: 100ms;
+}
+
+[role="dialog"],
+.GenericModal {
+  animation: spfxtCrtIn 240ms steps(6, end);
+}
+
+.main-entityHeader-imageContainer,
+.main-entityHeader-pretitle,
+.main-entityHeader-metaData,
+.main-entityHeader-metaDataText,
+.playlist-playlist-playlistDescription,
+.playlist-playlist-optimizedHeaderDescription,
+.main-actionBar-ActionBar,
+.main-trackList-trackListHeader,
+.main-trackList-trackListRow,
+.main-nowPlayingView-section,
+.main-nowPlayingView-sectionHeader {
+  animation: spfxtPrintLine 260ms steps(16, end) both;
+}
+
+.main-entityHeader-imageContainer { animation-delay: 0ms; }
+.main-entityHeader-pretitle { animation-delay: 60ms; }
+.main-entityHeader-metaData,
+.main-entityHeader-metaDataText { animation-delay: 150ms; }
+.playlist-playlist-playlistDescription,
+.playlist-playlist-optimizedHeaderDescription { animation-delay: 130ms; }
+.main-actionBar-ActionBar { animation-delay: 210ms; }
+.main-trackList-trackListHeader { animation-delay: 250ms; }
+.main-trackList-trackListRow { animation-delay: 570ms; }
+.main-trackList-trackListRow:nth-child(1) { animation-delay: 300ms; }
+.main-trackList-trackListRow:nth-child(2) { animation-delay: 318ms; }
+.main-trackList-trackListRow:nth-child(3) { animation-delay: 336ms; }
+.main-trackList-trackListRow:nth-child(4) { animation-delay: 354ms; }
+.main-trackList-trackListRow:nth-child(5) { animation-delay: 372ms; }
+.main-trackList-trackListRow:nth-child(6) { animation-delay: 390ms; }
+.main-trackList-trackListRow:nth-child(7) { animation-delay: 408ms; }
+.main-trackList-trackListRow:nth-child(8) { animation-delay: 426ms; }
+.main-trackList-trackListRow:nth-child(9) { animation-delay: 444ms; }
+.main-trackList-trackListRow:nth-child(10) { animation-delay: 462ms; }
+.main-trackList-trackListRow:nth-child(11) { animation-delay: 480ms; }
+.main-trackList-trackListRow:nth-child(12) { animation-delay: 498ms; }
+.main-trackList-trackListRow:nth-child(13) { animation-delay: 516ms; }
+.main-trackList-trackListRow:nth-child(14) { animation-delay: 534ms; }
+.main-trackList-trackListRow:nth-child(15) { animation-delay: 552ms; }
+.main-trackList-trackListRow:nth-child(16) { animation-delay: 570ms; }
 
 @keyframes spfxtType {
   from { clip-path: inset(0 100% 0 0); }
@@ -732,13 +788,6 @@ div.GlueDropTarget.personal-library > *.active {
 @keyframes spfxtPrintLine {
   from { clip-path: inset(0 100% 0 0); opacity: 0; }
   to { clip-path: inset(0 0 0 0); opacity: 1; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .spfxt-settings,
-  .spfxt-settings * {
-    animation: none !important;
-  }
 }
 
 /* Avatar del perfil */
