@@ -130,7 +130,6 @@
       saturation: "Saturación",
       credits: "Créditos",
       creditsText: "Tema creado por",
-      repoSoon: "El repositorio se publicará próximamente",
       invalidUrl: "Escribe una URL de imagen válida.",
       loadError: "No se pudo cargar la imagen desde esa URL.",
     },
@@ -168,7 +167,6 @@
       saturation: "Saturation",
       credits: "Credits",
       creditsText: "Theme made by",
-      repoSoon: "The repository will be published soon",
       invalidUrl: "Enter a valid image URL.",
       loadError: "Could not load the image from that URL.",
     },
@@ -695,7 +693,7 @@
           </section>
           <section class="spfxt-section spfxt-credits">
             <h3 class="spfxt-section-title">${t("credits")}</h3>
-            <p>${t("creditsText")} <a class="spfxt-credit-link" href="${REPO_URL}" aria-disabled="true" title="${t("repoSoon")}">EDAKZIN</a></p>
+            <p>${t("creditsText")} <a class="spfxt-credit-link" href="${REPO_URL}" target="_blank" rel="noopener noreferrer">EDAKZIN</a></p>
           </section>
         </div>
       </div>`;
@@ -730,7 +728,6 @@
       if (e.target === overlay) close();
     });
     overlay.querySelector(".spfxt-settings-close").addEventListener("click", close);
-    overlay.querySelector(".spfxt-credit-link").addEventListener("click", (e) => e.preventDefault());
 
     const lang = overlay.querySelector("#spfxt-lang");
     lang.value = settings.lang;
