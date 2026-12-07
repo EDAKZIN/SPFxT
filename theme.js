@@ -442,6 +442,12 @@
     backgroundUrl = null;
   }
 
+  // Convierte el color plano en una imagen para conservar la transición de fondo.
+  function colorImage(color) {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><rect width="1" height="1" fill="${color}"/></svg>`;
+    return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+  }
+
   async function applyBackground() {
     const token = ++backgroundToken;
     const bg = ensureBackground();
@@ -451,8 +457,8 @@
     bg.classList.toggle("spfxt-bg-plain", plain);
     if (plain) {
       releaseBackground();
-      bg.style.backgroundImage = "none";
-      bg.style.backgroundColor = settings.bgColor;
+      bg.style.backgroundColor = "";
+      bg.style.backgroundImage = colorImage(settings.bgColor);
       return;
     }
     bg.style.backgroundColor = "";
