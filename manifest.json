@@ -1,0 +1,13 @@
+{
+  "name": "SPFxT",
+  "description": "Tema de terminal para Spotify con colores dinamicos, fondos personalizados y panel de ajustes en espanol e ingles.",
+  "preview": "screenshots/inicio.jpg",
+  "readme": "README.md",
+  "usercss": "user.css",
+  "schemes": "color.ini",
+  "include": ["https://raw.githubusercontent.com/EDAKZIN/SPFxT/main/theme.js"],
+  "authors": [
+    { "name": "EDAKZIN", "url": "https://github.com/EDAKZIN" }
+  ],
+  "tags": ["dark", "terminal", "minimal", "dynamic"]
+}

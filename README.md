@@ -4,6 +4,10 @@ Hice este tema basado en ideas de otras personas y extrayendo cosas que me llama
 
 SPFxT es un tema de terminal para Spotify, construido sobre [Spicetify](https://spicetify.app). Usa esquinas rectas, paneles enmarcados, separadores punteados y prompts `>`; los colores salen de la portada de la canción que está sonando.
 
+## Capturas
+
+![Vista principal de SPFxT](screenshots/inicio.jpg)
+
 ## Características
 
 - **Estilo terminal:** esquinas rectas, paneles enmarcados, separadores punteados y prompts `>`.
