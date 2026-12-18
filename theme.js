@@ -39,6 +39,9 @@
   let backupTimer = null;
   let backgroundUrl = null;
   let backgroundToken = 0;
+  let backgroundAspect = 0;
+  let backgroundKey = "";
+  let backgroundMorph = null;
 
   if (!window.Spicetify?.Player?.data || !document.querySelector(".Root__top-container")) {
     setTimeout(spfxtTheme, 300);
@@ -437,15 +440,57 @@
     root.setProperty("--spfxt-cover-saturation", String(settings.saturation));
   }
 
+  // Las URLs temporales salientes se liberan después del fundido, no antes.
   function releaseBackground() {
-    if (backgroundUrl) URL.revokeObjectURL(backgroundUrl);
+    const previous = backgroundUrl;
     backgroundUrl = null;
+    if (previous) setTimeout(() => URL.revokeObjectURL(previous), 900);
   }
 
   // Convierte el color plano en una imagen para conservar la transición de fondo.
   function colorImage(color) {
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><rect width="1" height="1" fill="${color}"/></svg>`;
-    return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+    return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+  }
+
+  // Espera a que la imagen esté decodificada; sin eso el fundido se corta
+  // cuando se cambia a una imagen que aún no estaba en memoria.
+  function preloadBackground(src) {
+    return new Promise((resolve) => {
+      if (!src) return resolve(null);
+      const image = new Image();
+      const done = () => resolve(
+        image.naturalWidth && image.naturalHeight
+          ? { width: image.naturalWidth, height: image.naturalHeight }
+          : null
+      );
+      image.onload = () => (image.decode ? image.decode().then(done, done) : done());
+      image.onerror = () => resolve(null);
+      image.src = src;
+    });
+  }
+
+  // Al cambiar entre imágenes de la misma proporción, Chromium no interpola el
+  // tamaño intrínseco y el fundido queda plano. Se replica la curva de
+  // 1500x500 -> 1920x1080: el aspecto visible pasa de 3:1 a 16:9 mientras se funde.
+  function startBackgroundMorph(bg) {
+    const reference = (1500 / 500) / (16 / 9);
+    let from = reference;
+    if (backgroundMorph?.effect?.target === bg && backgroundMorph.playState === "running") {
+      const current = parseFloat(getComputedStyle(bg).scale);
+      if (Number.isFinite(current) && current > 1) from = current;
+    }
+    const keyframes = [];
+    for (let i = 0; i <= 8; i++) {
+      const progress = i / 8;
+      const width = 1500 + (1920 - 1500) * progress;
+      const height = 500 + (1080 - 500) * progress;
+      const aspect = width / height / (16 / 9);
+      const scale = 1 + (from - 1) * ((aspect - 1) / (reference - 1));
+      keyframes.push({ scale: `${scale} 1`, offset: progress });
+    }
+    if (backgroundMorph) backgroundMorph.cancel();
+    backgroundMorph = bg.animate(keyframes, { duration: 800, easing: "ease" });
   }
 
   async function applyBackground() {
@@ -455,33 +500,50 @@
 
     const plain = settings.bgMode === "color";
     bg.classList.toggle("spfxt-bg-plain", plain);
+
+    let src = "";
+    let key = "";
     if (plain) {
       releaseBackground();
-      bg.style.backgroundColor = "";
-      bg.style.backgroundImage = colorImage(settings.bgColor);
-      return;
-    }
-    bg.style.backgroundColor = "";
-
-    if (settings.bgMode === "image" && settings.bgId) {
+      src = colorImage(settings.bgColor);
+      key = `color:${settings.bgColor}`;
+    } else if (settings.bgMode === "image" && settings.bgId) {
       const entry = await getBackground(settings.bgId);
       if (token !== backgroundToken) return;
       if (entry?.blob) {
         releaseBackground();
         backgroundUrl = URL.createObjectURL(entry.blob);
-        bg.style.backgroundImage = `url("${backgroundUrl}")`;
-        return;
-      }
-      if (entry?.url) {
+        src = backgroundUrl;
+        key = `image:${entry.id}`;
+      } else if (entry?.url) {
         releaseBackground();
-        bg.style.backgroundImage = `url("${entry.url}")`;
-        return;
+        src = entry.url;
+        key = `url:${entry.url}`;
+      }
+    }
+    if (!src && !plain) {
+      releaseBackground();
+      const cover = coverUrl(Spicetify.Player.data?.item);
+      if (cover) {
+        src = cover;
+        key = `cover:${cover}`;
       }
     }
 
-    const url = coverUrl(Spicetify.Player.data?.item);
-    releaseBackground();
-    bg.style.backgroundImage = url ? `url("${url}")` : "none";
+    const info = await preloadBackground(src);
+    if (token !== backgroundToken) return;
+    const nextAspect = plain || !info ? 0 : info.width / info.height;
+    const sameAspect =
+      backgroundAspect > 0 &&
+      nextAspect > 0 &&
+      Math.abs(backgroundAspect - nextAspect) <= Math.max(backgroundAspect, nextAspect) * 0.01 &&
+      key !== backgroundKey;
+
+    bg.style.backgroundColor = "";
+    bg.style.backgroundImage = src ? `url("${src}")` : "none";
+    if (sameAspect) startBackgroundMorph(bg);
+    backgroundAspect = nextAspect;
+    backgroundKey = key;
   }
 
   // Muestreo de colores de la portada
