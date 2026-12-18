@@ -836,6 +836,7 @@ div.GlueDropTarget.personal-library > *.active {
 
 /* Acceso a la configuración */
 #spfxt-settings-gear {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
