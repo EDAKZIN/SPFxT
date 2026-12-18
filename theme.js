@@ -886,6 +886,7 @@
         const img = document.createElement("img");
         img.src = src;
         img.alt = image.name || "";
+        img.decoding = "async";
         thumb.appendChild(img);
         thumb.addEventListener("click", () => selectImage(image));
 
