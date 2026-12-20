@@ -667,18 +667,41 @@ span.artist-artistVerifiedBadge-badge svg:nth-child(1) {
   filter: grayscale(0.6);
 }
 
-.main-entityHeader-container.main-entityHeader-withBackgroundImage,
-.main-entityHeader-background,
-.main-entityHeader-background.main-entityHeader-overlay:after {
-  height: 100vh;
+/* Las cabeceras con imagen usan la altura nativa y no dejan bloques de color al hacer scroll */
+[data-testid="overscroll-background"] {
+  background: transparent !important;
 }
 
-.main-entityHeader-withBackgroundImage .main-entityHeader-headerText {
-  justify-content: center;
+.before-scroll-node > div > div::after {
+  background-color: transparent !important;
+  background-image: none !important;
 }
 
 .main-entityHeader-container.main-entityHeader-nonWrapped.main-entityHeader-withBackgroundImage {
   padding-left: 9%;
+}
+
+/* Cinema (letras, canvas y videos) deja ver el fondo del tema */
+.Root__cinema-view,
+.Root__cinema-view * {
+  --background-base: transparent !important;
+  --cinema-mode-bg-color-from: transparent !important;
+  --cinema-mode-bg-color-to: transparent !important;
+  --lyrics-color-background: transparent !important;
+  --background-noise: none !important;
+  --dither: none !important;
+}
+
+.Root__cinema-view .main-actionBar-ActionBarContainer {
+  background: transparent !important;
+}
+
+/* El canvas lateral se limita a su recuadro para no tapar el fondo del panel */
+.main-nowPlayingView-canvasVisualEnhancement {
+  inset: 0 !important;
+  margin: 0 !important;
+  border-radius: 8px !important;
+  overflow: hidden !important;
 }
 
 .main-entityHeader-background.main-entityHeader-overlay:after {
