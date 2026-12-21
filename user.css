@@ -706,8 +706,41 @@ span.artist-artistVerifiedBadge-badge svg:nth-child(1) {
   --dither: none !important;
 }
 
+/* Quita el marco negro nativo de la vista cinema */
+.Root__cinema-view {
+  outline: none !important;
+}
+
 .Root__cinema-view .main-actionBar-ActionBarContainer {
   background: transparent !important;
+}
+
+/* En cinema los paneles de fondo no pintan marcos, fondos ni franjas sobre la vista */
+.Root__top-container:has(.Root__cinema-view) .Root__right-sidebar::before,
+.Root__top-container:has(.Root__cinema-view) :is(
+  .Root__nav-bar,
+  .Root__main-view,
+  .Root__right-sidebar:not(.Root__right-sidebar-collapsed)
+)::after {
+  display: none;
+}
+
+.Root__top-container:has(.Root__cinema-view) :is(
+  .Root__nav-bar,
+  .Root__main-view,
+  .Root__right-sidebar
+) {
+  background: transparent !important;
+}
+
+.Root__top-container:has(.Root__cinema-view) .Root__now-playing-bar {
+  background: transparent !important;
+  border-color: transparent !important;
+}
+
+/* Las líneas de letra se centran en su columna */
+.Root__cinema-view .lyrics-lyricsContent-text {
+  text-align: center;
 }
 
 /* El canvas lateral se limita a su recuadro para no tapar el fondo del panel */
