@@ -677,6 +677,20 @@ span.artist-artistVerifiedBadge-badge svg:nth-child(1) {
   background-image: none !important;
 }
 
+/* La imagen de la cabecera se desvanece al hacer scroll para dejar ver el fondo del tema */
+@keyframes spfxtHeaderHide {
+  from { opacity: 1; }
+  to { opacity: 0; visibility: hidden; }
+}
+
+@supports (animation-timeline: --main-view-scroll) {
+  .before-scroll-node > div:not([data-testid="overscroll-background"]) {
+    animation: spfxtHeaderHide 1ms linear both;
+    animation-timeline: --main-view-scroll;
+    animation-range: 0 200px;
+  }
+}
+
 .main-entityHeader-container.main-entityHeader-nonWrapped.main-entityHeader-withBackgroundImage {
   padding-left: 9%;
 }
