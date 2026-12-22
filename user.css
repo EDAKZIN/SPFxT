@@ -802,6 +802,20 @@ div.GlueDropTarget.personal-library > *.active {
   color: var(--spfxt-frame) !important;
 }
 
+/* La línea activa de letras se escribe como en la terminal (el recorte lo genera theme.js) */
+.spfxt-lyric-active .lyrics-lyricsContent-text::after {
+  content: "_";
+  margin-left: 2px;
+  animation: spfxtBlink 1s steps(1, end) infinite;
+}
+
+/* Las líneas que aún no se cantan quedan ocultas hasta que les toca */
+.Root__cinema-view [data-spfxt-lyric="future"],
+.Root__right-sidebar [data-spfxt-lyric="future"] {
+  visibility: hidden !important;
+  pointer-events: none;
+}
+
 /* Animaciones de entrada de vistas */
 .main-entityHeader-title h1 {
   animation: spfxtType 420ms steps(12, end) both;

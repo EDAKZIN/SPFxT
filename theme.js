@@ -627,6 +627,158 @@
     if (settings.colorMode === "dynamic") updateDynamic(item);
   }
 
+  // Escritura de la línea activa en los visores de letras (cinema y panel lateral)
+  let activeLyricLines = new Set();
+  const lyricHostState = new WeakMap();
+
+  function resolveCssColor(container, variable) {
+    const probe = document.createElement("span");
+    probe.style.cssText = `position:absolute;visibility:hidden;color:var(${variable})`;
+    container.appendChild(probe);
+    const color = getComputedStyle(probe).color;
+    probe.remove();
+    return color;
+  }
+
+  // Genera un recorte por filas para que el texto aparezca carácter a carácter aunque ocupe varias líneas
+  function buildLyricTyping(text) {
+    const rect = text.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    const rows = [];
+    const range = document.createRange();
+    const walker = document.createTreeWalker(text, NodeFilter.SHOW_TEXT);
+    let node;
+    while ((node = walker.nextNode())) {
+      for (let i = 0; i < node.length; i++) {
+        if (/\s/.test(node.data[i])) continue;
+        range.setStart(node, i);
+        range.setEnd(node, i + 1);
+        const box = range.getBoundingClientRect();
+        if (!box.width || !box.height) continue;
+        let row = rows.find((item) => Math.abs(item.top - box.top) < box.height / 2);
+        if (!row) {
+          row = { top: box.top, start: box.left, end: box.right, chars: 0 };
+          rows.push(row);
+        }
+        row.start = Math.min(row.start, box.left);
+        row.end = Math.max(row.end, box.right);
+        row.chars++;
+      }
+    }
+    rows.sort((a, b) => a.top - b.top);
+    const total = rows.reduce((sum, row) => sum + row.chars, 0);
+    if (!total) return null;
+    const rowsData = rows.map((row, index) => ({
+      top: (index / rows.length) * 100,
+      bottom: ((index + 1) / rows.length) * 100,
+      start: ((row.start - rect.left) / rect.width) * 100,
+      end: ((row.end - rect.left) / rect.width) * 100,
+      chars: row.chars,
+    }));
+    const polygon = (done) => {
+      const points = [[0, 0]];
+      rowsData.forEach((row, index) => {
+        const x = index < done ? row.end : row.start;
+        points.push([x, row.top], [x, row.bottom]);
+      });
+      points.push([0, 100]);
+      return `polygon(${points.map(([x, y]) => `${x.toFixed(2)}% ${y.toFixed(2)}%`).join(", ")})`;
+    };
+    const keyframes = [{ clipPath: polygon(0), offset: 0 }];
+    let acc = 0;
+    rowsData.forEach((row, index) => {
+      acc += row.chars;
+      keyframes.push({ clipPath: polygon(index + 1), offset: acc / total });
+    });
+    return { keyframes, steps: total, duration: Math.min(1400, Math.max(400, total * 32)) };
+  }
+
+  function startLyricTyping(line) {
+    line.classList.add("spfxt-lyric-active");
+    const text = line.querySelector(".lyrics-lyricsContent-text");
+    if (!text) return;
+    const frames = buildLyricTyping(text);
+    if (!frames) return;
+    const animation = text.animate(frames.keyframes, {
+      duration: frames.duration,
+      easing: `steps(${frames.steps}, end)`,
+      fill: "both",
+    });
+    line.__spfxtTyping = animation;
+    // Al terminar se quita el recorte para que el cursor parpadeante quede visible
+    animation.onfinish = () => {
+      if (line.__spfxtTyping !== animation) return;
+      animation.cancel();
+      line.__spfxtTyping = null;
+    };
+  }
+
+  function stopLyricTyping(line) {
+    line.classList.remove("spfxt-lyric-active");
+    if (line.__spfxtTyping) {
+      line.__spfxtTyping.cancel();
+      line.__spfxtTyping = null;
+    }
+  }
+
+  function findActiveLyric(host) {
+    const texts = host.querySelectorAll(".lyrics-lyricsContent-text");
+    if (!texts.length) return null;
+    const sample = texts[0].parentElement;
+    if (!sample || !getComputedStyle(sample).getPropertyValue("--lyrics-color-active").trim()) return null;
+    const activeColor = resolveCssColor(sample.parentElement || host, "--lyrics-color-active");
+    let firstOpaque = null;
+    for (const text of texts) {
+      if (!text.textContent.trim()) continue;
+      const line = text.parentElement;
+      const style = getComputedStyle(line);
+      if (style.color !== activeColor || style.opacity !== "1") continue;
+      firstOpaque = firstOpaque || line;
+      // La línea activa no se comporta como enlace, a diferencia de las próximas
+      if (style.cursor !== "pointer") return line;
+    }
+    return firstOpaque;
+  }
+
+  function markLyricStates(lines, activeLine) {
+    const activeIndex = activeLine ? lines.indexOf(activeLine) : -1;
+    lines.forEach((line, index) => {
+      const state = activeIndex < 0 ? "" : index < activeIndex ? "past" : index === activeIndex ? "active" : "future";
+      if ((line.dataset.spfxtLyric || "") === state) return;
+      if (state) line.dataset.spfxtLyric = state;
+      else delete line.dataset.spfxtLyric;
+    });
+  }
+
+  function syncActiveLyrics() {
+    const active = new Set();
+    for (const host of document.querySelectorAll(".Root__cinema-view, .Root__right-sidebar")) {
+      const texts = host.querySelectorAll(".lyrics-lyricsContent-text");
+      if (!texts.length) continue;
+      const lines = [...texts].map((text) => text.parentElement);
+      const line = findActiveLyric(host);
+      // Las líneas que aún no se cantan quedan ocultas; las pasadas y la activa siguen visibles
+      markLyricStates(lines, line);
+      if (!line) continue;
+      active.add(line);
+      if (activeLyricLines.has(line)) continue;
+      const state = lyricHostState.get(host) || { text: null, at: 0 };
+      const now = performance.now();
+      // Evita reanimar la misma línea si Spotify vuelve a montar el nodo
+      const same = state.text === line.textContent && now - state.at < 4000;
+      if (same) {
+        line.classList.add("spfxt-lyric-active");
+        continue;
+      }
+      lyricHostState.set(host, { text: line.textContent, at: now });
+      startLyricTyping(line);
+    }
+    for (const line of activeLyricLines) {
+      if (!active.has(line)) stopLyricTyping(line);
+    }
+    activeLyricLines = active;
+  }
+
   // Ventana de ajustes y botón de acceso
   const gearSvg = `
     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="butt" stroke-linejoin="miter">
@@ -1082,6 +1234,28 @@
     }
   }).observe(document.body, { childList: true, subtree: false });
 
+  // Sincroniza las letras en cuanto se montan para no mostrar un parpadeo de líneas futuras
+  let lyricSyncFrame = 0;
+  function queueLyricSync() {
+    if (lyricSyncFrame) return;
+    lyricSyncFrame = requestAnimationFrame(() => {
+      lyricSyncFrame = 0;
+      syncActiveLyrics();
+    });
+  }
+
+  new MutationObserver((mutations) => {
+    for (const mutation of mutations) {
+      for (const node of mutation.addedNodes) {
+        if (node.nodeType !== 1) continue;
+        if (node.matches?.(".Root__cinema-view, .Root__right-sidebar, .lyrics-lyricsContent-text") || node.querySelector?.(".Root__cinema-view, .Root__right-sidebar, .lyrics-lyricsContent-text")) {
+          queueLyricSync();
+          return;
+        }
+      }
+    }
+  }).observe(document.body, { childList: true, subtree: true });
+
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") writeSettingsBackup();
   });
@@ -1104,6 +1278,7 @@
     ensureGear();
     refresh();
     setInterval(ensureGear, 1000);
+    setInterval(syncActiveLyrics, 200);
     scheduleSettingsBackup();
   }
 
