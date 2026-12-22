@@ -13,6 +13,7 @@
   const KEY_BG_BRIGHTNESS = "spfxt-bg-brightness";
   const KEY_BG_SATURATION = "spfxt-bg-saturation";
   const KEY_LANG = "spfxt-lang";
+  const KEY_LYRICS_TYPING = "spfxt-lyrics-typing";
   const DEFAULT_COLOR = "#b0e0ff";
   const DEFAULT_BG_COLOR = "#080e16";
   const DEFAULT_LANG = "es";
@@ -33,6 +34,7 @@
     KEY_BG_BRIGHTNESS,
     KEY_BG_SATURATION,
     KEY_LANG,
+    KEY_LYRICS_TYPING,
   ];
   let lastUri = null;
   let dbPromise = null;
@@ -88,6 +90,7 @@
       brightness: readNumber(KEY_BG_BRIGHTNESS, 0.95, 0.3, 1.5),
       saturation: readNumber(KEY_BG_SATURATION, 1.4, 0, 2),
       lang: readSetting(KEY_LANG, DEFAULT_LANG) === "en" ? "en" : "es",
+      lyricsTyping: readSetting(KEY_LYRICS_TYPING, "1") !== "0",
     };
   }
 
@@ -131,6 +134,10 @@
       blur: "Desenfoque",
       brightness: "Brillo",
       saturation: "Saturación",
+      lyrics: "Letras",
+      lyricsTyping: "Escribir letras",
+      lyricsTypingOn: "La letra se va escribiendo poco a poco al ritmo de la canción, como en una terminal.",
+      lyricsTypingOff: "La letra aparece completa de una vez, sin animación.",
       credits: "Créditos",
       creditsText: "Tema creado por",
       invalidUrl: "Escribe una URL de imagen válida.",
@@ -168,6 +175,10 @@
       blur: "Blur",
       brightness: "Brightness",
       saturation: "Saturation",
+      lyrics: "Lyrics",
+      lyricsTyping: "Typewriter lyrics",
+      lyricsTypingOn: "Lyrics are typed out little by little as the song plays, like in a terminal.",
+      lyricsTypingOff: "Lyrics appear all at once, with no animation.",
       credits: "Credits",
       creditsText: "Theme made by",
       invalidUrl: "Enter a valid image URL.",
@@ -750,13 +761,27 @@
     });
   }
 
+  function clearLyricMarks() {
+    for (const line of activeLyricLines) stopLyricTyping(line);
+    activeLyricLines = new Set();
+    for (const line of document.querySelectorAll("[data-spfxt-lyric]")) delete line.dataset.spfxtLyric;
+  }
+
   function syncActiveLyrics() {
+    if (!settings.lyricsTyping) return;
     const active = new Set();
     for (const host of document.querySelectorAll(".Root__cinema-view, .Root__right-sidebar")) {
       const texts = host.querySelectorAll(".lyrics-lyricsContent-text");
-      if (!texts.length) continue;
+      if (!texts.length) {
+        host.classList.remove("spfxt-lyric-view");
+        continue;
+      }
       const lines = [...texts].map((text) => text.parentElement);
       const line = findActiveLyric(host);
+      // La vista completa (más de una docena de líneas) se marca aunque aún no haya activa,
+      // así al cambiar de canción no se muestra toda la letra antes de ocultar las futuras
+      const isView = !!line || texts.length > 12;
+      host.classList.toggle("spfxt-lyric-view", isView);
       // Las líneas que aún no se cantan quedan ocultas; las pasadas y la activa siguen visibles
       markLyricStates(lines, line);
       if (!line) continue;
@@ -777,6 +802,19 @@
       if (!active.has(line)) stopLyricTyping(line);
     }
     activeLyricLines = active;
+  }
+
+  function applyLyricsTyping() {
+    document.documentElement.classList.toggle("spfxt-lyrics-typing", settings.lyricsTyping);
+    if (settings.lyricsTyping) {
+      syncActiveLyrics();
+      return;
+    }
+    // Al desactivarlo, las letras vuelven a mostrarse completas y sin animación
+    clearLyricMarks();
+    for (const host of document.querySelectorAll(".Root__cinema-view, .Root__right-sidebar")) {
+      host.classList.remove("spfxt-lyric-view");
+    }
   }
 
   // Ventana de ajustes y botón de acceso
@@ -909,6 +947,14 @@
                   <output id="spfxt-bg-saturation-value">${Math.round(settings.saturation * 100)}%</output>
                 </div>
               </div>
+            </div>
+          </section>
+          <section class="spfxt-section">
+            <h3 class="spfxt-section-title">${t("lyrics")}</h3>
+            <p id="spfxt-lyrics-hint" class="spfxt-section-hint">${t(settings.lyricsTyping ? "lyricsTypingOn" : "lyricsTypingOff")}</p>
+            <div class="spfxt-row">
+              <label for="spfxt-lyrics-typing">${t("lyricsTyping")}</label>
+              <input id="spfxt-lyrics-typing" class="spfxt-switch" type="checkbox" role="switch" aria-label="${t("lyricsTyping")}" ${settings.lyricsTyping ? "checked" : ""}>
             </div>
           </section>
           <section class="spfxt-section spfxt-credits">
@@ -1221,11 +1267,33 @@
       applyBackgroundAppearance();
     });
 
+    const lyricsTyping = overlay.querySelector("#spfxt-lyrics-typing");
+    const lyricsHint = overlay.querySelector("#spfxt-lyrics-hint");
+    lyricsTyping.checked = settings.lyricsTyping;
+    lyricsTyping.addEventListener("change", () => {
+      settings.lyricsTyping = lyricsTyping.checked;
+      writeSetting(KEY_LYRICS_TYPING, settings.lyricsTyping ? "1" : "0");
+      lyricsHint.textContent = t(settings.lyricsTyping ? "lyricsTypingOn" : "lyricsTypingOff");
+      // Reinicia la animación de aparición para que el cambio de texto se note como en el resto de ajustes
+      lyricsHint.style.animation = "none";
+      void lyricsHint.offsetWidth;
+      lyricsHint.style.animationDelay = "0ms";
+      lyricsHint.style.animation = "";
+      applyLyricsTyping();
+    });
+
     renderGallery();
   }
 
   document.documentElement.classList.toggle("spfxt-cover-bg", true);
-  Spicetify.Player.addEventListener("songchange", refresh);
+  Spicetify.Player.addEventListener("songchange", () => {
+    refresh();
+    // Al cambiar de canción se reclasifican las líneas en cuanto Spotify actualiza el DOM
+    if (settings.lyricsTyping) {
+      clearLyricMarks();
+      syncActiveLyrics();
+    }
+  });
   new MutationObserver(() => {
     if (!document.getElementById(BG_ID)) {
       lastUri = null;
@@ -1234,27 +1302,29 @@
     }
   }).observe(document.body, { childList: true, subtree: false });
 
-  // Sincroniza las letras en cuanto se montan para no mostrar un parpadeo de líneas futuras
-  let lyricSyncFrame = 0;
-  function queueLyricSync() {
-    if (lyricSyncFrame) return;
-    lyricSyncFrame = requestAnimationFrame(() => {
-      lyricSyncFrame = 0;
-      syncActiveLyrics();
-    });
-  }
-
+  // Sincroniza las letras al instante (antes de pintar) para no mostrar un parpadeo de líneas futuras
   new MutationObserver((mutations) => {
     for (const mutation of mutations) {
+      if (mutation.type === "characterData") {
+        if (mutation.target.parentElement?.closest?.(".lyrics-lyricsContent-text")) {
+          syncActiveLyrics();
+          return;
+        }
+        continue;
+      }
+      if (mutation.target.nodeType === 1 && mutation.target.matches?.(".lyrics-lyricsContent-text, [data-spfxt-lyric]")) {
+        syncActiveLyrics();
+        return;
+      }
       for (const node of mutation.addedNodes) {
         if (node.nodeType !== 1) continue;
         if (node.matches?.(".Root__cinema-view, .Root__right-sidebar, .lyrics-lyricsContent-text") || node.querySelector?.(".Root__cinema-view, .Root__right-sidebar, .lyrics-lyricsContent-text")) {
-          queueLyricSync();
+          syncActiveLyrics();
           return;
         }
       }
     }
-  }).observe(document.body, { childList: true, subtree: true });
+  }).observe(document.body, { childList: true, subtree: true, characterData: true });
 
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") writeSettingsBackup();
@@ -1275,6 +1345,7 @@
 
     applyBackgroundAppearance();
     if (settings.colorMode === "manual") applyManualColor();
+    applyLyricsTyping();
     ensureGear();
     refresh();
     setInterval(ensureGear, 1000);
@@ -1282,5 +1353,6 @@
     scheduleSettingsBackup();
   }
 
+  applyLyricsTyping();
   bootstrap();
 })();
