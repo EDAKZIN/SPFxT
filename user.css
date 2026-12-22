@@ -803,29 +803,29 @@ div.GlueDropTarget.personal-library > *.active {
 }
 
 /* Con la escritura activa, la línea activa se escribe como en la terminal (el recorte lo genera theme.js) */
-html.spfxt-lyrics-typing .spfxt-lyric-active .lyrics-lyricsContent-text::after {
+html.spfxt-lyrics-typing [data-spfxt-lyric="active"] .lyrics-lyricsContent-text::after {
   content: "_";
   margin-left: 2px;
   animation: spfxtBlink 1s steps(1, end) infinite;
 }
 
 /* En la vista de letras todo queda oculto por defecto hasta clasificar cada línea */
-html.spfxt-lyrics-typing .Root__cinema-view.spfxt-lyric-view .lyrics-lyricsContent-text,
-html.spfxt-lyrics-typing .Root__right-sidebar.spfxt-lyric-view .lyrics-lyricsContent-text {
+html.spfxt-lyrics-typing .Root__cinema-view[data-spfxt-lyric-view] .lyrics-lyricsContent-text,
+html.spfxt-lyrics-typing .Root__right-sidebar[data-spfxt-lyric-view] .lyrics-lyricsContent-text {
   visibility: hidden;
 }
 
 /* Solo se ven las líneas ya cantadas y la activa */
-html.spfxt-lyrics-typing .Root__cinema-view.spfxt-lyric-view [data-spfxt-lyric="past"] .lyrics-lyricsContent-text,
-html.spfxt-lyrics-typing .Root__cinema-view.spfxt-lyric-view [data-spfxt-lyric="active"] .lyrics-lyricsContent-text,
-html.spfxt-lyrics-typing .Root__right-sidebar.spfxt-lyric-view [data-spfxt-lyric="past"] .lyrics-lyricsContent-text,
-html.spfxt-lyrics-typing .Root__right-sidebar.spfxt-lyric-view [data-spfxt-lyric="active"] .lyrics-lyricsContent-text {
+html.spfxt-lyrics-typing .Root__cinema-view[data-spfxt-lyric-view] [data-spfxt-lyric="past"] .lyrics-lyricsContent-text,
+html.spfxt-lyrics-typing .Root__cinema-view[data-spfxt-lyric-view] [data-spfxt-lyric="active"] .lyrics-lyricsContent-text,
+html.spfxt-lyrics-typing .Root__right-sidebar[data-spfxt-lyric-view] [data-spfxt-lyric="past"] .lyrics-lyricsContent-text,
+html.spfxt-lyrics-typing .Root__right-sidebar[data-spfxt-lyric-view] [data-spfxt-lyric="active"] .lyrics-lyricsContent-text {
   visibility: visible;
 }
 
 /* Las líneas que aún no se cantan no responden al puntero */
-html.spfxt-lyrics-typing .Root__cinema-view.spfxt-lyric-view [data-spfxt-lyric="future"],
-html.spfxt-lyrics-typing .Root__right-sidebar.spfxt-lyric-view [data-spfxt-lyric="future"] {
+html.spfxt-lyrics-typing .Root__cinema-view[data-spfxt-lyric-view] [data-spfxt-lyric="future"],
+html.spfxt-lyrics-typing .Root__right-sidebar[data-spfxt-lyric-view] [data-spfxt-lyric="future"] {
   pointer-events: none;
 }
 

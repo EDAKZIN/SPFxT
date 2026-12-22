@@ -738,26 +738,38 @@
     const sample = texts[0].parentElement;
     if (!sample || !getComputedStyle(sample).getPropertyValue("--lyrics-color-active").trim()) return null;
     const activeColor = resolveCssColor(sample.parentElement || host, "--lyrics-color-active");
-    let firstOpaque = null;
     for (const text of texts) {
-      if (!text.textContent.trim()) continue;
       const line = text.parentElement;
       const style = getComputedStyle(line);
       if (style.color !== activeColor || style.opacity !== "1") continue;
-      firstOpaque = firstOpaque || line;
-      // La línea activa no se comporta como enlace, a diferencia de las próximas
+      // La línea activa no se comporta como enlace; las pasadas y futuras toman ese color al pasar el mouse
       if (style.cursor !== "pointer") return line;
     }
-    return firstOpaque;
+    return null;
   }
 
   function markLyricStates(lines, activeLine) {
-    const activeIndex = activeLine ? lines.indexOf(activeLine) : -1;
+    if (!activeLine) {
+      // Sin línea activa se conserva lo ya revelado para no ocultar la letra al final de la canción
+      let hasMarks = false;
+      for (const line of lines) {
+        if (line.dataset.spfxtLyric === "active") line.dataset.spfxtLyric = "past";
+        if (line.dataset.spfxtLyric) hasMarks = true;
+      }
+      if (!hasMarks) {
+        for (const line of lines) delete line.dataset.spfxtLyric;
+      }
+      return;
+    }
+    const activeIndex = lines.indexOf(activeLine);
+    if (activeIndex < 0) return;
+    const activeHasText = !!activeLine.textContent.trim();
     lines.forEach((line, index) => {
-      const state = activeIndex < 0 ? "" : index < activeIndex ? "past" : index === activeIndex ? "active" : "future";
+      let state = index < activeIndex ? "past" : index === activeIndex ? "active" : "future";
+      // Una línea activa vacía (por ejemplo en el outro instrumental) cuenta como pasada
+      if (state === "active" && !activeHasText) state = "past";
       if ((line.dataset.spfxtLyric || "") === state) return;
-      if (state) line.dataset.spfxtLyric = state;
-      else delete line.dataset.spfxtLyric;
+      line.dataset.spfxtLyric = state;
     });
   }
 
@@ -773,18 +785,18 @@
     for (const host of document.querySelectorAll(".Root__cinema-view, .Root__right-sidebar")) {
       const texts = host.querySelectorAll(".lyrics-lyricsContent-text");
       if (!texts.length) {
-        host.classList.remove("spfxt-lyric-view");
+        host.removeAttribute("data-spfxt-lyric-view");
         continue;
       }
       const lines = [...texts].map((text) => text.parentElement);
       const line = findActiveLyric(host);
-      // La vista completa (más de una docena de líneas) se marca aunque aún no haya activa,
-      // así al cambiar de canción no se muestra toda la letra antes de ocultar las futuras
-      const isView = !!line || texts.length > 12;
-      host.classList.toggle("spfxt-lyric-view", isView);
+      // La vista completa se marca aunque aún no haya activa para no mostrar la letra antes de tiempo.
+      // Se usa un atributo porque React reescribe el className de los contenedores.
+      const isView = host.classList.contains("Root__cinema-view") || !!line || texts.length > 12;
+      host.toggleAttribute("data-spfxt-lyric-view", isView);
       // Las líneas que aún no se cantan quedan ocultas; las pasadas y la activa siguen visibles
       markLyricStates(lines, line);
-      if (!line) continue;
+      if (!line || !line.textContent.trim()) continue;
       active.add(line);
       if (activeLyricLines.has(line)) continue;
       const state = lyricHostState.get(host) || { text: null, at: 0 };
@@ -813,7 +825,7 @@
     // Al desactivarlo, las letras vuelven a mostrarse completas y sin animación
     clearLyricMarks();
     for (const host of document.querySelectorAll(".Root__cinema-view, .Root__right-sidebar")) {
-      host.classList.remove("spfxt-lyric-view");
+      host.removeAttribute("data-spfxt-lyric-view");
     }
   }
 
