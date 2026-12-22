@@ -2,9 +2,9 @@
 
 A terminal-style theme for Spotify, built on [Spicetify](https://spicetify.app). It started as a collection of ideas I liked from other themes and ended up becoming my own thing: sharp corners, framed panels, dotted dividers, a monospace typeface, and terminal details everywhere. If it clicks with you, install it.
 
-Spanish version: [README.md](../README.md)
+Spanish version: [README.md](https://github.com/EDAKZIN/SPFxT/blob/main/README.md)
 
-![SPFxT main view](../screenshots/inicio.jpg)
+![SPFxT main view](https://raw.githubusercontent.com/EDAKZIN/SPFxT/main/screenshots/inicio.jpg)
 
 ## Features
 
@@ -76,4 +76,4 @@ SPFxT/
 
 ## License
 
-[MIT](../LICENSE)
+[MIT](https://github.com/EDAKZIN/SPFxT/blob/main/LICENSE)
