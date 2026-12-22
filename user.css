@@ -967,8 +967,7 @@ html.spfxt-lyrics-typing .Root__right-sidebar[data-spfxt-lyric-view] [data-spfxt
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: rgba(0, 0, 0, 0.55);
-  backdrop-filter: blur(3px);
+  background: rgba(0, 0, 0, 0.68);
 }
 
 .spfxt-settings [hidden] {
@@ -1056,7 +1055,6 @@ html.spfxt-lyrics-typing .Root__right-sidebar[data-spfxt-lyric-view] [data-spfxt
 .spfxt-origin-tabs > *,
 .spfxt-origin-panel > *,
 .spfxt-bg-filters > *,
-.spfxt-gallery > *,
 .spfxt-gallery-wrap > .spfxt-gallery-hint {
   animation: spfxtPrintLine 220ms steps(18, end) both;
 }

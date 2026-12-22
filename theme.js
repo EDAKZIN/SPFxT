@@ -641,14 +641,25 @@
   // Escritura de la línea activa en los visores de letras (cinema y panel lateral)
   let activeLyricLines = new Set();
   const lyricHostState = new WeakMap();
+  const lyricActiveCache = new WeakMap();
+  let colorCtx = null;
 
-  function resolveCssColor(container, variable) {
-    const probe = document.createElement("span");
-    probe.style.cssText = `position:absolute;visibility:hidden;color:var(${variable})`;
-    container.appendChild(probe);
-    const color = getComputedStyle(probe).color;
-    probe.remove();
-    return color;
+  // Normaliza colores CSS a hex usando un canvas en memoria; así no se añaden nodos al DOM
+  function normalizeCssColor(value) {
+    if (!value) return "";
+    if (!colorCtx) colorCtx = document.createElement("canvas").getContext("2d");
+    // El centinela permite detectar valores que el canvas no reconoce
+    colorCtx.fillStyle = "#010203";
+    colorCtx.fillStyle = value;
+    return colorCtx.fillStyle === "#010203" ? "" : colorCtx.fillStyle;
+  }
+
+  function isActiveLyric(line, activeColor) {
+    const style = getComputedStyle(line);
+    if (style.opacity !== "1") return false;
+    // La línea activa no se comporta como enlace; las pasadas y futuras toman ese color al pasar el mouse
+    if (style.cursor === "pointer") return false;
+    return normalizeCssColor(style.color) === activeColor;
   }
 
   // Genera un recorte por filas para que el texto aparezca carácter a carácter aunque ocupe varias líneas
@@ -736,15 +747,39 @@
     const texts = host.querySelectorAll(".lyrics-lyricsContent-text");
     if (!texts.length) return null;
     const sample = texts[0].parentElement;
-    if (!sample || !getComputedStyle(sample).getPropertyValue("--lyrics-color-active").trim()) return null;
-    const activeColor = resolveCssColor(sample.parentElement || host, "--lyrics-color-active");
-    for (const text of texts) {
-      const line = text.parentElement;
-      const style = getComputedStyle(line);
-      if (style.color !== activeColor || style.opacity !== "1") continue;
-      // La línea activa no se comporta como enlace; las pasadas y futuras toman ese color al pasar el mouse
-      if (style.cursor !== "pointer") return line;
+    if (!sample) return null;
+    const cache = lyricActiveCache.get(host) || { raw: "", color: "", index: -1 };
+    lyricActiveCache.set(host, cache);
+
+    // La línea activa suele mantenerse varios ticks; se comprueba primero para no recorrer toda la letra
+    const current = cache.index >= 0 && cache.index < texts.length ? texts[cache.index].parentElement : null;
+    if (current && cache.color && isActiveLyric(current, cache.color)) return current;
+
+    const raw = getComputedStyle(sample).getPropertyValue("--lyrics-color-active").trim();
+    if (!raw) return null;
+    if (raw !== cache.raw || !cache.color) {
+      cache.raw = raw;
+      cache.color = normalizeCssColor(raw);
     }
+    if (!cache.color) return null;
+
+    // La letra avanza de forma lineal: se busca desde la última posición conocida hacia delante y luego hacia atrás
+    const start = cache.index >= 0 && cache.index < texts.length ? cache.index : 0;
+    for (let i = start; i < texts.length; i++) {
+      const line = texts[i].parentElement;
+      if (isActiveLyric(line, cache.color)) {
+        cache.index = i;
+        return line;
+      }
+    }
+    for (let i = start - 1; i >= 0; i--) {
+      const line = texts[i].parentElement;
+      if (isActiveLyric(line, cache.color)) {
+        cache.index = i;
+        return line;
+      }
+    }
+    cache.index = -1;
     return null;
   }
 
@@ -977,6 +1012,31 @@
       </div>`;
   }
 
+  // Miniaturas de la galería: se generan una vez y se reutilizan al reabrir los ajustes
+  const galleryThumbs = new Map();
+
+  function createThumbnail(blob) {
+    return createImageBitmap(blob, { resizeWidth: 240, resizeQuality: "medium" }).then((bitmap) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = bitmap.width;
+      canvas.height = bitmap.height;
+      canvas.getContext("2d").drawImage(bitmap, 0, 0);
+      if (bitmap.close) bitmap.close();
+      return new Promise((resolve) => {
+        // La codificación se hace fuera del hilo principal para no trabar la apertura de los ajustes
+        canvas.toBlob((thumb) => resolve(thumb ? URL.createObjectURL(thumb) : ""), "image/webp", 0.8);
+      });
+    }).catch(() => "");
+  }
+
+  function imageThumbnail(entry) {
+    if (!entry.blob) return Promise.resolve(entry.url || "");
+    if (!galleryThumbs.has(entry.id)) {
+      galleryThumbs.set(entry.id, createThumbnail(entry.blob));
+    }
+    return galleryThumbs.get(entry.id);
+  }
+
   function openSettings() {
     document.getElementById("spfxt-settings-overlay")?.remove();
     const overlay = document.createElement("div");
@@ -1144,22 +1204,27 @@
         const item = document.createElement("div");
         item.className = "spfxt-gallery-item" + (image.id === settings.bgId ? " is-active" : "");
         item.dataset.id = image.id;
-        item.style.animationDelay = `${Math.min(gallery.childElementCount * 25, 250)}ms`;
 
         const thumb = document.createElement("button");
         thumb.type = "button";
         thumb.className = "spfxt-gallery-thumb";
         thumb.title = image.name || t("imageName");
-        let src = image.url || "";
-        if (image.blob) {
-          src = URL.createObjectURL(image.blob);
-          thumbUrls.push(src);
-        }
         const img = document.createElement("img");
-        img.src = src;
         img.alt = image.name || "";
         img.decoding = "async";
+        img.loading = "lazy";
         thumb.appendChild(img);
+        // La miniatura se resuelve aparte para no decodificar la imagen completa al abrir los ajustes
+        imageThumbnail(image).then((src) => {
+          if (!thumb.isConnected) return;
+          if (src) {
+            img.src = src;
+          } else if (image.blob) {
+            const fallback = URL.createObjectURL(image.blob);
+            thumbUrls.push(fallback);
+            img.src = fallback;
+          }
+        });
         thumb.addEventListener("click", () => selectImage(image));
 
         const remove = document.createElement("button");
@@ -1170,6 +1235,9 @@
         remove.addEventListener("click", async (e) => {
           e.stopPropagation();
           const wasActive = settings.bgId === image.id;
+          const cached = galleryThumbs.get(image.id);
+          galleryThumbs.delete(image.id);
+          if (cached) cached.then((url) => { if (url) URL.revokeObjectURL(url); });
           await deleteBackground(image.id);
           if (wasActive || !settings.bgId) {
             const remaining = await listBackgrounds();
